@@ -773,6 +773,19 @@ function latestUpdate() {
 }
 
 // Milestones -----------------------------------------------------------------------------------------
+// The toolkit's checklist has an "Advisor initials" column: a step someone marked done waits for Michael's sign-off.
+const needsSignoff = s => !!(s.rec && s.rec.done_on && !s.rec.verified_on && !s.rec.not_needed);
+async function signOff(key, quiet) {
+  const r = mine("ms").find(m => m.key === key); if (!r) return;
+  await ok(sb.from("pm_milestones").update({ verified_on: iso(TODAY) }).eq("milestone_id", r.milestone_id));
+  if (!quiet) { await loadOne("ms"); render(); toast("Signed off"); }
+}
+async function signOffAll() {
+  const keys = steps(P()).filter(needsSignoff).map(s => s.key);
+  if (!confirm(`Sign off all ${keys.length} steps marked done for ${P().name}?`)) return;
+  for (const k of keys) await signOff(k, true);
+  await loadOne("ms"); render(); toast(`Signed off ${keys.length}`);
+}
 function renderMilestones(p) {
   const st = steps(p);
   const rows = st.map(s => `<tr class="ms-row click" onclick="editMilestone('${s.key}')">
@@ -781,11 +794,11 @@ function renderMilestones(p) {
       ${s.note ? `<div class="ms-note">${esc(s.note)}</div>` : ""}${s.form ? `<div class="ms-note">Form: <a href="${FORMS}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(s.form)}</a></div>` : ""}
       ${s.rec?.notes ? `<div class="ms-note"><i>${esc(s.rec.notes)}</i></div>` : ""}</td>
     <td class="num">${s.due ? fmtD(s.due) : "—"}${s.rec?.due_override ? '<div class="hint" style="margin:0">moved by Michael</div>' : s.est && s.due ? '<div class="hint" style="margin:0" title="' + GS_EST + '">estimated</div>' : ""}</td>
-    <td>${stateBadge(s)}${s.autoDone ? '<div class="hint" style="margin:2px 0 0">from your records</div>' : ""}${s.rec?.verified_on ? `<div><span class="badge blue" title="Michael signed off">✓ Michael ${fmtD(s.rec.verified_on)}</span></div>` : ""}</td></tr>`).join("");
+    <td>${stateBadge(s)}${s.autoDone ? '<div class="hint" style="margin:2px 0 0">from your records</div>' : ""}${s.rec?.verified_on ? `<div><span class="badge blue" title="Michael signed off">✓ Michael ${fmtD(s.rec.verified_on)}</span></div>` : needsSignoff(s) ? (isMentor ? `<div style="margin-top:4px"><button class="sm primary" onclick="event.stopPropagation();signOff('${s.key}')">Sign off</button></div>` : `<div class="hint" style="margin:2px 0 0">waiting for Michael's sign-off</div>`) : ""}</td></tr>`).join("");
   const revs = mine("reviews").sort((a, b) => a.held_on < b.held_on ? 1 : -1);
   const RES = { pass: ["ok", "Pass"], probationary: ["warn", "Probationary pass"], fail: ["bad", "Fail"] };
   return head(p, "Milestones", `${esc(POS[p.position])}${isGrad(p) ? " · from the 2026–27 BSC Graduate Student Toolkit and timeline checklist. Deadlines are worked out from the semester you entered; Michael can move one if a different date was agreed." : ""} Click a step to record when it was done.`,
-    (isMentor ? `<button onclick="addCustomMilestone()">Add a milestone</button>` : "") + `<a href="${FORMS}" target="_blank" rel="noopener"><button>BSC forms</button></a>`) +
+    (isMentor && st.filter(needsSignoff).length ? `<button class="primary" onclick="signOffAll()">Sign off all ${st.filter(needsSignoff).length}</button>` : "") + (isMentor ? `<button onclick="addCustomMilestone()">Add a milestone</button>` : "") + `<a href="${FORMS}" target="_blank" rel="noopener"><button>BSC forms</button></a>`) +
     `<div class="card"><div class="table-wrap"><table><thead><tr><th></th><th>Step</th><th class="num">Due</th><th>Status</th></tr></thead><tbody>${rows || `<tr><td colspan="4" class="empty">${isGrad(p) ? "Add the semester you entered the program on the Profile tab to see your milestones." : "No milestones yet."}</td></tr>`}</tbody></table></div></div>
     <div class="card"><div class="card-head"><h3>${isGrad(p) ? "Committee meetings and annual reviews" : "Reviews and check-ins"}</h3><button class="sm" onclick="editRec('reviews')">${isMentor ? "Add a meeting or review" : "Add a committee meeting"}</button></div>
     <div class="table-wrap"><table><thead><tr><th>Date</th><th>Kind</th><th>Result</th><th>Evaluation sent</th><th>Notes</th></tr></thead><tbody>
@@ -1338,7 +1351,7 @@ function myTodo() {
   D.cmeetings.filter(m => pDate(m.held_on) >= TODAY && daysTo(m.held_on) <= 45).forEach(m => { const c = D.committees.find(x => x.committee_id === m.committee_id); if (c) out.push({ due: pDate(m.held_on), kind: "Meeting", what: `${CM_KIND[m.kind]} (${COMROLE[c.role].toLowerCase()})${m.time_text ? " · " + m.time_text : ""}${m.location ? " · " + m.location : ""}`, who: c.student_name, act: `editCMeeting('${m.meeting_id}')` }); });
   D.reviews.filter(r => ["annual", "first_semester"].includes(r.kind) && pDate(r.held_on) <= TODAY && !r.report_sent_on && daysTo(r.held_on) > -400).forEach(r => out.push({ due: evalDue(r), kind: "Evaluation", what: `Written evaluation to the Chair (meeting ${fmtD(r.held_on)})${r.result ? "" : "; record the result too"}`, who: nameOf(r.person_id), act: `openPerson('${r.person_id}');setTab('milestones')` }));
   const sign = {}; D.ms.filter(m => m.done_on && !m.verified_on && !m.not_needed).forEach(m => sign[m.person_id] = (sign[m.person_id] || 0) + 1);
-  Object.entries(sign).forEach(([pid, n]) => out.push({ due: null, kind: "Sign off", what: `${n} milestone${n > 1 ? "s" : ""} marked done, waiting for your sign-off`, who: nameOf(pid), act: `openPerson('${pid}');setTab('milestones')` }));
+  Object.entries(sign).forEach(([pid, n]) => out.push({ due: null, kind: "Sign off", what: `${n} step${n > 1 ? "s" : ""} marked done to initial. Opens their Milestones tab, where each has a Sign off button (or use Sign off all).`, who: nameOf(pid), act: `openPerson('${pid}');setTab('milestones')` }));
   const ren = D.memberships.filter(m => m.paid_by === "lab" && m.expires_on && daysTo(m.expires_on) <= 60 && daysTo(m.expires_on) >= -90 && !D.memberships.some(x => x !== m && x.person_id === m.person_id && x.society === m.society && x.expires_on > m.expires_on));
   if (ren.length) out.push({ due: pDate(ren.map(m => m.expires_on).sort()[0]), kind: "Renew", what: `${ren.length} lab-paid society membership${ren.length > 1 ? "s" : ""} (${[...new Set(ren.map(m => m.society))].join(", ")})`, who: [...new Set(ren.map(m => nameOf(m.person_id)))].join(", "), act: `goEveryone()` });
   return out.sort((a, b) => (a.due ? a.due.getTime() : 9e15) - (b.due ? b.due.getTime() : 9e15));
