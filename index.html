@@ -1,0 +1,1122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Progress &amp; Mentoring · McKain Research Group</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎓</text></svg>">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --evergreen: #002400; --black-forest: #273b09; --teal: #007A62; --teal-bright: #00a583; --teal-soft: #e6f2ee;
+    --paper: #f6f7f4; --card: #fff; --ink: #142010; --muted: #5c6b55; --line: #dfe4d8;
+    --danger: #8a2a1f; --danger-soft: #f9ece9; --amber: #8a5a0b; --amber-soft: #fdf3e2; --blue: #1a5fa5; --blue-soft: #e0edfb;
+    --radius: 10px; --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: var(--font); background: var(--paper); color: var(--ink); line-height: 1.55; -webkit-font-smoothing: antialiased; }
+  a { color: var(--teal); cursor: pointer; }
+  button { font-family: var(--font); cursor: pointer; border-radius: 8px; border: 1px solid var(--line); background: #fff; padding: 8px 13px; font-size: 14px; color: var(--ink); }
+  button:hover { background: #f0f2ec; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button.primary { background: var(--teal); border-color: var(--teal); color: #fff; font-weight: 500; }
+  button.primary:hover { background: var(--teal-bright); border-color: var(--teal-bright); }
+  button.danger { color: var(--danger); border-color: #e3c4bf; }
+  button.sm { padding: 4px 9px; font-size: 12.5px; }
+  input, select, textarea { font-family: var(--font); font-size: 14px; width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); }
+  input[type=checkbox] { width: auto; accent-color: var(--teal); }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--teal); box-shadow: 0 0 0 3px rgba(0,122,98,.12); }
+  textarea { min-height: 70px; resize: vertical; }
+  label { font-size: 12.5px; color: var(--muted); display: block; margin-bottom: 4px; font-weight: 500; }
+  .hidden { display: none !important; }
+
+  #login-screen, #pending-screen, #nopage-screen { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: radial-gradient(1200px 500px at 50% -10%, #06351f 0%, transparent 60%), var(--evergreen); padding: 24px; }
+  .login-card { width: 100%; max-width: 400px; background: var(--card); border-radius: 16px; padding: 30px; box-shadow: 0 24px 60px rgba(0,0,0,.35); }
+  .login-card h1 { font-size: 20px; margin: 6px 0 4px; color: var(--evergreen); }
+  .login-card .eyebrow { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--teal); font-weight: 600; }
+  .lede { font-size: 13.5px; color: var(--muted); margin: 0 0 18px; }
+  .field { margin-bottom: 12px; }
+  .msg { font-size: 13px; margin-top: 10px; min-height: 18px; }
+  .msg.error { color: var(--danger); } .msg.ok { color: var(--teal); }
+  .link-btn { background: none; border: none; color: var(--teal); padding: 0; margin-top: 14px; font-size: 13px; text-decoration: underline; }
+  .link-btn:hover { background: none; }
+
+  header.topbar { background: var(--evergreen); color: #fff; padding: 0 22px; height: 58px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 20; }
+  .brand .eyebrow { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #2fd0ad; }
+  .brand .name { font-weight: 650; font-size: 17px; }
+  .whoami { font-size: 13px; color: #cfe0cf; display: flex; gap: 12px; align-items: center; }
+  .whoami button { background: transparent; color: #d7e7dc; border-color: #ffffff44; padding: 4px 10px; font-size: 12.5px; }
+  nav.tabs { background: var(--black-forest); padding: 0 14px; display: flex; gap: 2px; position: sticky; top: 58px; z-index: 19; overflow-x: auto; }
+  nav.tabs button { background: transparent; border: none; color: #c7d3bb; padding: 12px 14px; font-size: 14px; border-radius: 0; border-bottom: 2px solid transparent; white-space: nowrap; }
+  nav.tabs button:hover { color: #fff; background: rgba(255,255,255,.05); }
+  nav.tabs button.active { color: #fff; border-bottom-color: var(--teal-bright); font-weight: 500; }
+  nav.tabs .sep { width: 1px; background: #ffffff22; margin: 10px 6px; }
+  main { max-width: 1150px; margin: 0 auto; padding: 24px 20px 70px; }
+  .page-head { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 16px; gap: 12px; flex-wrap: wrap; }
+  .page-head h2 { font-size: 21px; margin: 0; color: var(--evergreen); }
+  .page-head p { margin: 2px 0 0; font-size: 13.5px; color: var(--muted); max-width: 760px; }
+  .tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .tools select { width: auto; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 16px; }
+  .card-head { padding: 13px 16px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .card-head h3 { margin: 0; font-size: 15px; color: var(--evergreen); }
+  .card-head .sub { font-size: 12.5px; color: var(--muted); }
+  .card-body { padding: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .grid .full { grid-column: 1 / -1; }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  @media (max-width: 900px) { .two { grid-template-columns: 1fr; } }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  thead th { text-align: left; padding: 9px 12px; color: var(--muted); font-weight: 500; font-size: 11.5px; text-transform: uppercase; letter-spacing: .4px; border-bottom: 1px solid var(--line); background: #fbfcfa; white-space: nowrap; }
+  tbody td { padding: 8px 12px; border-bottom: 1px solid #eef1ea; vertical-align: top; }
+  tr.click { cursor: pointer; } tr.click:hover { background: #f7f9f5; }
+  tr.group td { background: #f4f7f1; font-weight: 600; color: var(--evergreen); font-size: 12.5px; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .hint { font-size: 12.5px; color: var(--muted); margin: 4px 0 0; line-height: 1.5; }
+  .empty { padding: 30px 20px; text-align: center; color: var(--muted); font-size: 14px; }
+  .badge { display: inline-block; font-size: 11.5px; padding: 1px 8px; border-radius: 10px; font-weight: 500; white-space: nowrap; background: #f0f2ec; color: var(--muted); }
+  .badge.ok { background: var(--teal-soft); color: var(--teal); } .badge.warn { background: var(--amber-soft); color: var(--amber); }
+  .badge.bad { background: var(--danger-soft); color: var(--danger); } .badge.blue { background: var(--blue-soft); color: var(--blue); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .tile { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .tile .k { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+  .tile .v { font-size: 21px; font-weight: 650; color: var(--evergreen); margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .tile .s { font-size: 12px; color: var(--muted); }
+  .callout { border-left: 3px solid var(--amber); background: var(--amber-soft); padding: 9px 12px; border-radius: 6px; font-size: 13px; margin-bottom: 10px; }
+  .callout.info { border-left-color: var(--teal); background: var(--teal-soft); }
+  .callout.bad { border-left-color: var(--danger); background: var(--danger-soft); }
+  .private { border: 1px dashed #c9b27a; background: #fffbf1; }
+  .private .card-head h3::after { content: " · only you see this"; font-size: 11.5px; font-weight: 500; color: var(--amber); }
+
+  /* Overview: gauge + timeline */
+  .hero { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 18px; align-items: center; }
+  @media (max-width: 760px) { .hero { grid-template-columns: 1fr; } }
+  .gauge { text-align: center; }
+  .gauge .pct { font-size: 30px; font-weight: 700; color: var(--evergreen); margin-top: -2px; line-height: 1.1; }
+  .gauge .lbl { font-size: 12.5px; color: var(--muted); }
+  .tl { position: relative; height: 64px; margin: 14px 8px 30px; }
+  .tl .rail { position: absolute; left: 0; right: 0; top: 26px; height: 10px; border-radius: 6px; background: #e8ede3; overflow: hidden; }
+  .tl .fill { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #00a583, #007A62); border-radius: 6px; }
+  .tl .dot { position: absolute; top: 21px; width: 20px; height: 20px; margin-left: -10px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px #c9d2c2; background: #fff; cursor: default; }
+  .tl .dot.done { background: var(--teal); box-shadow: 0 0 0 1px var(--teal); }
+  .tl .dot.overdue { background: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+  .tl .dot.soon { background: #e3a92f; box-shadow: 0 0 0 1px #c48a12; }
+  .tl .dot.skip { background: #e8ede3; }
+  .tl .today { position: absolute; top: 8px; bottom: 14px; width: 2px; background: var(--evergreen); }
+  .tl .today span { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); font-size: 10.5px; font-weight: 700; color: var(--evergreen); white-space: nowrap; }
+  .tl .yr { position: absolute; top: 44px; font-size: 10.5px; color: var(--muted); transform: translateX(-50%); white-space: nowrap; }
+  .tl .end { position: absolute; top: 0; font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+  .bar { height: 8px; background: #e8ede3; border-radius: 5px; overflow: hidden; min-width: 80px; }
+  .bar > div { height: 100%; background: var(--teal); }
+  .ms-row td:first-child { width: 34px; }
+  .ms-title { font-weight: 600; color: var(--evergreen); }
+  .ms-note { font-size: 12.5px; color: var(--muted); }
+  .chk { display: inline-flex; width: 22px; height: 22px; border-radius: 6px; border: 2px solid #c9d2c2; align-items: center; justify-content: center; color: #fff; font-size: 13px; }
+  .chk.on { background: var(--teal); border-color: var(--teal); }
+  .chk.na { background: #eef1ea; border-color: #dfe4d8; color: var(--muted); }
+  .rule-ok { color: var(--teal); font-weight: 600; } .rule-bad { color: var(--danger); font-weight: 600; } .rule-plan { color: var(--amber); font-weight: 600; }
+
+  .modal-bg { position: fixed; inset: 0; background: rgba(10,20,8,.5); display: flex; align-items: flex-start; justify-content: center; padding: 40px 16px; z-index: 60; overflow-y: auto; }
+  .modal { background: #fff; border-radius: 14px; width: 100%; max-width: 620px; box-shadow: 0 30px 70px rgba(0,0,0,.35); }
+  .modal.wide { max-width: 860px; }
+  .modal-head { padding: 16px 20px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; }
+  .modal-head h3 { margin: 0; font-size: 16px; color: var(--evergreen); }
+  .modal-head .x { background: none; border: none; font-size: 20px; color: var(--muted); }
+  .modal-body { padding: 18px 20px; }
+  .modal-foot { padding: 14px 20px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: 10px; }
+  .modal-foot .left { margin-right: auto; }
+  .toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--evergreen); color: #fff; padding: 10px 18px; border-radius: 9px; font-size: 14px; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 80; }
+  .toast.show { opacity: 1; } .toast.err { background: var(--danger); }
+
+  .cv { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 34px 40px; max-width: 820px; margin: 0 auto; font-family: Georgia, "Times New Roman", serif; color: #111; line-height: 1.45; }
+  .cv h1 { font-size: 26px; margin: 0; } .cv .contact { font-size: 13.5px; color: #444; margin: 4px 0 16px; }
+  .cv h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .08em; border-bottom: 1px solid #999; padding-bottom: 3px; margin: 18px 0 8px; color: #111; }
+  .cv .row { display: grid; grid-template-columns: 110px 1fr; gap: 10px; font-size: 14px; margin-bottom: 5px; }
+  .cv .row .when { color: #444; }
+  .cv p { font-size: 14px; margin: 0 0 6px; }
+  .brief { white-space: pre-wrap; font-size: 14px; line-height: 1.6; background: #fbfcfa; border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+  .update { border: 1px solid var(--line); border-radius: 9px; padding: 12px 14px; margin-bottom: 10px; background: #fff; }
+  .update h4 { margin: 0 0 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
+  .update .sec { font-size: 13.5px; margin-bottom: 6px; white-space: pre-wrap; } .update .sec b { color: var(--evergreen); }
+  .update .reply { background: var(--teal-soft); border-radius: 7px; padding: 8px 10px; font-size: 13.5px; white-space: pre-wrap; margin-top: 8px; }
+  .com-row { display: grid; grid-template-columns: 1.2fr 1fr 1fr 130px 32px; gap: 8px; margin-bottom: 8px; }
+  @media (max-width: 640px) { .com-row { grid-template-columns: 1fr 1fr; } }
+
+  @media print {
+    header.topbar, nav.tabs, .no-print, .toast, #modal-host, #lab-report { display: none !important; }
+    body { background: #fff; } main { padding: 0; max-width: none; }
+    .cv { border: none; padding: 0; } .card { border: none; }
+  }
+  @media (max-width: 640px) { header.topbar { padding: 0 12px; } main { padding: 16px 12px 60px; } .whoami .nm { display: none; } .cv { padding: 20px 16px; } .cv .row { grid-template-columns: 1fr; gap: 0; } }
+</style>
+<script src="/lab-report.js" data-app="ProgressMentoring"></script>
+</head>
+<body>
+<div id="login-screen">
+  <div class="login-card">
+    <div class="eyebrow">McKain Research Group</div>
+    <h1>Progress &amp; Mentoring</h1>
+    <div class="hidden" id="finish-box">
+      <p class="lede">You're one click from signing in.</p>
+      <button class="primary" style="width:100%" id="finish-btn">Finish signing in</button>
+    </div>
+    <div id="login-form">
+      <p class="lede">Your own page for tracking progress toward your degree or goals: milestones, courses, papers, talks, awards and more. Only you and Michael can see it. Sign in with your Muninn account: enter your email and we'll send you a code.</p>
+      <div class="field"><label for="email">Email</label><input id="email" type="email" placeholder="you@ua.edu" autocomplete="username"></div>
+      <div class="field hidden" id="pw-field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password"></div>
+      <button class="primary" style="width:100%" id="login-btn">Email me a sign-in code</button>
+      <div class="msg" id="login-msg"></div>
+      <div class="hidden" id="code-box" style="margin-top:12px">
+        <div class="field"><label for="otp-code">Code from the email</label><input id="otp-code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456"></div>
+        <button class="primary" style="width:100%" id="code-btn">Sign in with code</button>
+      </div>
+      <button class="link-btn" id="pw-toggle">Sign in with a password instead</button>
+    </div>
+  </div>
+</div>
+
+<div id="pending-screen" class="hidden">
+  <div class="login-card">
+    <h1>Almost there</h1>
+    <p class="lede">You're signed in as <strong id="pending-email"></strong>, but you don't have a Muninn account yet. This page uses the same accounts as Muninn, so ask for access here and Michael will approve it.</p>
+    <div class="field"><label for="pending-name">Your full name</label><input id="pending-name" placeholder="First Last"></div>
+    <button class="primary" style="width:100%" id="pending-save">Request access</button>
+    <div class="msg" id="pending-msg"></div>
+    <button class="link-btn" onclick="doLogout()">Sign out</button>
+  </div>
+</div>
+
+<div id="nopage-screen" class="hidden">
+  <div class="login-card">
+    <h1>No page yet</h1>
+    <p class="lede">You're signed in as <strong id="nopage-name"></strong>, but Michael hasn't set up your progress page yet. Let him know, and reload this page once he has.</p>
+    <button class="link-btn" onclick="doLogout()">Sign out</button>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <header class="topbar">
+    <div class="brand"><div class="eyebrow">McKain Research Group</div><div class="name">Progress &amp; Mentoring</div></div>
+    <div class="whoami"><span class="nm" id="who-name"></span><a href="https://mckainlab.org/LabTools/" style="color:#9fe6cf">Lab Tools</a><button onclick="doLogout()">Sign out</button></div>
+  </header>
+  <nav class="tabs" id="tabs"></nav>
+  <main id="main"></main>
+</div>
+<div id="modal-host"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const SUPABASE_URL = "https://mzawzneyfuxlznukftua.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_oRMONDQM9onsQCZCZ9EKwQ_JDGuOlKB";
+
+let sb = null, currentUser = null, myName = "", isMentor = false;
+const D = { people: [], ms: [], courses: [], papers: [], items: [], updates: [], reviews: [], support: [], letters: [], notes: [], users: [] };
+let view = "everyone", personId = null, tab = "overview", cvMode = "cv";
+
+// ── Helpers ──────────────────────────────────────────────────────────────────────────────────────
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function toast(msg, err) { const t = document.getElementById("toast"); t.textContent = msg; t.className = "toast show" + (err ? " err" : ""); setTimeout(() => t.className = "toast", 3000); }
+async function ok(q) { const r = await q; if (r.error) { toast("Could not save: " + r.error.message, true); throw r.error; } return r; }
+const money = n => n == null || n === "" || !isFinite(n) ? "" : "$" + Number(n).toLocaleString("en-US", { maximumFractionDigits: 0 });
+const pDate = s => { if (!s) return null; if (s instanceof Date) return s; const [y, m, d] = String(s).slice(0, 10).split("-").map(Number); return new Date(y, m - 1, d || 1); };
+const iso = d => d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}` : null;
+const addDays = (d, n) => d ? new Date(d.getFullYear(), d.getMonth(), d.getDate() + n) : null;
+const fmtD = d => { d = pDate(d); return d ? d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : ""; };
+const fmtMY = d => { d = pDate(d); return d ? d.toLocaleDateString("en-US", { month: "short", year: "numeric" }) : ""; };
+const TODAY = (() => { const t = new Date(); return new Date(t.getFullYear(), t.getMonth(), t.getDate()); })();
+const daysTo = d => Math.round((pDate(d) - TODAY) / 864e5);
+const yrs = days => (days / 365.25).toFixed(1);
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : "";
+const termName = (t, y) => t && y ? `${cap(t)} ${y}` : "";
+function modal(title, body, onSave, saveLabel, opts = {}) {
+  document.getElementById("modal-host").innerHTML = `<div class="modal-bg" id="m-bg"><div class="modal${opts.wide ? " wide" : ""}">
+    <div class="modal-head"><h3>${esc(title)}</h3><button class="x" onclick="closeModal()">×</button></div>
+    <div class="modal-body">${body}<div class="msg" id="m-msg"></div></div>
+    <div class="modal-foot">${opts.left || ""}<button onclick="closeModal()">${onSave ? "Cancel" : "Close"}</button>${onSave ? `<button class="primary" id="m-save">${saveLabel || "Save"}</button>` : ""}</div></div></div>`;
+  if (onSave) document.getElementById("m-save").onclick = async () => { const b = document.getElementById("m-save"); b.disabled = true; try { await onSave(); } catch (e) { } finally { if (document.getElementById("m-save")) b.disabled = false; } };
+  document.getElementById("m-bg").onclick = e => { if (e.target.id === "m-bg") closeModal(); };
+}
+function closeModal() { document.getElementById("modal-host").innerHTML = ""; }
+function mErr(t) { const m = document.getElementById("m-msg"); m.className = "msg error"; m.textContent = t; }
+async function copyText(text) { try { await navigator.clipboard.writeText(text); toast("Copied"); } catch { toast("Couldn't copy; select the text and copy it by hand", true); } }
+
+// ── Sign-in (same accounts and code flow as Muninn and the Sequencing Planner) ───────────────────
+async function initAuth() {
+  const linkErr = new URLSearchParams(location.hash.slice(1)).get("error_description") || new URLSearchParams(location.search).get("error_description");
+  if (linkErr) { history.replaceState(null, "", location.pathname); const m = document.getElementById("login-msg"); m.className = "msg error"; m.textContent = "That sign-in link didn't work (" + linkErr + "). Request a new code below and type it in instead."; }
+  const qs = new URLSearchParams(location.search), tokenHash = qs.get("token_hash");
+  const linkType = ["email", "magiclink", "signup", "invite", "recovery", "email_change"].includes(qs.get("type")) ? qs.get("type") : "email";
+  if (tokenHash) history.replaceState(null, "", location.pathname);
+  sb = supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+  const { data } = await sb.auth.getSession();
+  if (data.session) await onSignedIn(data.session.user);
+  else if (tokenHash) showFinish(tokenHash, linkType);
+  else resumeSend();
+  sb.auth.onAuthStateChange((event, session) => { if (event === "SIGNED_IN" && session && !currentUser) onSignedIn(session.user); });
+}
+function showFinish(tokenHash, type) {
+  const box = document.getElementById("finish-box"), form = document.getElementById("login-form");
+  box.classList.remove("hidden"); form.classList.add("hidden");
+  document.getElementById("finish-btn").onclick = async () => {
+    const { data, error } = await sb.auth.verifyOtp({ token_hash: tokenHash, type });
+    box.classList.add("hidden"); form.classList.remove("hidden");
+    if (error) { const m = document.getElementById("login-msg"); m.className = "msg error"; m.textContent = "That sign-in link has already been used or has expired. Request a new code below."; resumeSend(); return; }
+    return onSignedIn(data.user);
+  };
+}
+let usePassword = false;
+async function doLogin() {
+  const email = document.getElementById("email").value.trim(), msg = document.getElementById("login-msg");
+  if (!email) { msg.className = "msg error"; msg.textContent = "Enter your email."; return; }
+  if (usePassword) {
+    msg.className = "msg"; msg.textContent = "Signing in…";
+    const { data, error } = await sb.auth.signInWithPassword({ email, password: document.getElementById("password").value });
+    if (error) { msg.className = "msg error"; msg.textContent = error.message; return; }
+    return onSignedIn(data.user);
+  }
+  const wait = sendWait(); if (wait) { showSendWait(wait); return; }
+  msg.className = "msg"; msg.textContent = "Sending…"; document.getElementById("login-btn").disabled = true;
+  const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
+  if (error) {
+    document.getElementById("login-btn").disabled = false; msg.className = "msg error";
+    msg.textContent = error.status === 429 || /rate limit|security purposes/i.test(error.message) ? "Too many emails have been requested just now. If a code already arrived, type it below; otherwise try again in a few minutes." : error.message;
+    if (error.status === 429) { noteSend(email); document.getElementById("code-box").classList.remove("hidden"); startSendTimer(); }
+    return;
+  }
+  noteSend(email); msg.className = "msg ok"; msg.textContent = "Check your email (it can take a minute) and type the code from the newest email below.";
+  document.getElementById("code-box").classList.remove("hidden"); document.getElementById("otp-code").focus(); startSendTimer();
+}
+const SEND_GAP = 60e3, SEND_MAX = 3, SEND_WINDOW = 30 * 60e3, SEND_KEY = "muninn-code-sends";
+function recentSends() { try { return (JSON.parse(localStorage.getItem(SEND_KEY)) || []).filter(x => Date.now() - x.t < SEND_WINDOW); } catch { return []; } }
+function noteSend(email) { const l = recentSends(); l.push({ email, t: Date.now() }); try { localStorage.setItem(SEND_KEY, JSON.stringify(l)); } catch {} }
+function sendWait() {
+  const email = document.getElementById("email").value.trim().toLowerCase(), list = recentSends().filter(x => x.email.toLowerCase() === email);
+  if (!list.length) return 0;
+  let until = list[list.length - 1].t + SEND_GAP, capped = false;
+  if (list.length >= SEND_MAX) { const t = list[list.length - SEND_MAX].t + SEND_WINDOW; if (t > until) { until = t; capped = true; } }
+  return until > Date.now() ? { ms: until - Date.now(), capped } : 0;
+}
+const clock = t => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+function showSendWait(w) {
+  const msg = document.getElementById("login-msg"); msg.className = "msg error";
+  msg.textContent = w.capped ? `You've asked for ${SEND_MAX} sign-in emails in the last 30 minutes. Use the newest code below, or ask again at ${clock(Date.now() + w.ms)}.` : "A code was just sent. Give it a minute to arrive and type it below.";
+  document.getElementById("code-box").classList.remove("hidden");
+}
+let sendTimer = null;
+function startSendTimer() {
+  clearInterval(sendTimer); const btn = document.getElementById("login-btn");
+  const tick = () => {
+    if (usePassword) { btn.disabled = false; return clearInterval(sendTimer); }
+    const w = sendWait(); if (!w) { btn.disabled = false; btn.textContent = "Email me a sign-in code"; return clearInterval(sendTimer); }
+    btn.disabled = true; btn.textContent = w.capped ? `Send another code at ${clock(Date.now() + w.ms)}` : `Send another code in ${Math.ceil(w.ms / 1000)}s`;
+  };
+  tick(); sendTimer = setInterval(tick, 1000);
+}
+function resumeSend() {
+  const l = recentSends(); if (!l.length) return; const last = l[l.length - 1];
+  const e = document.getElementById("email"); if (!e.value) e.value = last.email;
+  document.getElementById("code-box").classList.remove("hidden");
+  const msg = document.getElementById("login-msg"); if (!msg.textContent) { msg.className = "msg ok"; msg.textContent = `A code was sent to ${last.email} at ${clock(last.t)}. Type the code from the newest email below.`; }
+  startSendTimer();
+}
+async function verifyCode() {
+  const email = document.getElementById("email").value.trim(), token = document.getElementById("otp-code").value.replace(/\D/g, ""), msg = document.getElementById("login-msg");
+  if (!email) { msg.className = "msg error"; msg.textContent = "Enter your email."; return; }
+  if (token.length < 6) { msg.className = "msg error"; msg.textContent = "Enter the code from the email."; return; }
+  msg.className = "msg"; msg.textContent = "Checking…";
+  const { data, error } = await sb.auth.verifyOtp({ email, token, type: "email" });
+  if (error) { msg.className = "msg error"; msg.textContent = error.message + ". Check the code, or request a new one."; return; }
+  msg.textContent = ""; return onSignedIn(data.user);
+}
+function togglePassword() {
+  usePassword = !usePassword;
+  document.getElementById("pw-field").classList.toggle("hidden", !usePassword);
+  document.getElementById("login-btn").textContent = usePassword ? "Sign in" : "Email me a sign-in code";
+  document.getElementById("code-box").classList.add("hidden");
+  if (usePassword) document.getElementById("login-btn").disabled = false; else startSendTimer();
+  document.getElementById("pw-toggle").textContent = usePassword ? "Email me a code instead" : "Sign in with a password instead";
+  document.getElementById("login-msg").textContent = "";
+}
+async function showPending(user) {
+  document.getElementById("login-screen").classList.add("hidden"); document.getElementById("pending-screen").classList.remove("hidden");
+  document.getElementById("pending-email").textContent = user.email;
+  const { data: req } = await sb.from("access_requests").select("name").eq("user_id", user.id).maybeSingle();
+  const msg = document.getElementById("pending-msg");
+  if (req) { document.getElementById("pending-name").value = req.name || ""; msg.className = "msg ok"; msg.textContent = "Request sent. You'll get in once it's approved; just reload this page."; }
+  document.getElementById("pending-save").onclick = async () => {
+    const name = document.getElementById("pending-name").value.trim();
+    if (!name) { msg.className = "msg error"; msg.textContent = "Enter your name so Michael knows who you are."; return; }
+    const { error } = await sb.from("access_requests").upsert({ user_id: user.id, email: user.email, name });
+    if (error) { msg.className = "msg error"; msg.textContent = error.message; return; }
+    msg.className = "msg ok"; msg.textContent = "Request sent. You'll get in once it's approved; just reload this page.";
+  };
+}
+async function onSignedIn(user) {
+  currentUser = user;
+  const { data: prof } = await sb.from("users").select("name, role").eq("user_id", user.id).maybeSingle();
+  if (!prof) return showPending(user);
+  myName = prof.name || user.email;
+  const { data: m } = await sb.rpc("pm_is_mentor");
+  isMentor = m === true;
+  document.getElementById("login-screen").classList.add("hidden");
+  await loadAll();
+  if (!isMentor) {
+    const me = D.people.find(p => p.user_id === user.id);
+    if (!me) { document.getElementById("nopage-name").textContent = myName; document.getElementById("nopage-screen").classList.remove("hidden"); return; }
+    personId = me.person_id; view = "person";
+  }
+  document.getElementById("who-name").textContent = myName;
+  document.getElementById("app").classList.remove("hidden");
+  render();
+}
+async function doLogout() { await sb.auth.signOut(); location.reload(); }
+
+// ── Data ──────────────────────────────────────────────────────────────────────────────────────────
+const TABLES = { people: ["pm_people", "person_id"], ms: ["pm_milestones", "milestone_id"], courses: ["pm_courses", "course_id"], papers: ["pm_papers", "paper_id"],
+  items: ["pm_items", "item_id"], updates: ["pm_updates", "update_id"], reviews: ["pm_reviews", "review_id"], support: ["pm_support", "support_id"],
+  letters: ["pm_letters", "letter_id"], notes: ["pm_private_notes", "note_id"] };
+async function loadOne(k) { const { data, error } = await sb.from(TABLES[k][0]).select("*"); if (error) { toast("Could not load " + TABLES[k][0] + ": " + error.message, true); return; } D[k] = data || []; }
+async function loadAll() {
+  const ks = Object.keys(TABLES).filter(k => k !== "notes" || isMentor);
+  await Promise.all(ks.map(loadOne));
+  if (isMentor) { const { data } = await sb.from("users").select("user_id, name, email, role"); D.users = data || []; }
+}
+const P = () => D.people.find(p => p.person_id === personId);
+const mine = k => D[k].filter(r => r.person_id === personId);
+
+// ── Degree rules (2026–27 BSC Graduate Student Toolkit + timeline checklists) ──────────────────────
+const POS = { phd: "Ph.D. student", ms_plan1: "M.S. student (Plan I, thesis)", ms_plan2: "M.S. student (Plan II, non-thesis)", postdoc: "Postdoc", undergrad: "Undergraduate researcher", technician: "Technician", other: "Lab member" };
+const POS_SHORT = { phd: "Ph.D.", ms_plan1: "M.S. Plan I", ms_plan2: "M.S. Plan II", postdoc: "Postdoc", undergrad: "Undergrad", technician: "Technician", other: "Other" };
+const isGrad = p => ["phd", "ms_plan1", "ms_plan2"].includes(p.position);
+const isMS = p => p.position === "ms_plan1" || p.position === "ms_plan2";
+
+// Semesters count fall and spring only. A summer start counts from the following fall.
+function firstSem(p) { if (!p.program_term || !p.program_year) return null; return p.program_term === "spring" ? { t: "spring", y: p.program_year } : { t: "fall", y: p.program_year }; }
+function sem(p, n) { const f = firstSem(p); if (!f) return null; let t = f.t, y = f.y; for (let i = 1; i < n; i++) { if (t === "fall") { t = "spring"; y++; } else t = "fall"; } return { t, y }; }
+const semStart = s => s && (s.t === "fall" ? new Date(s.y, 7, 20) : new Date(s.y, 0, 10));
+const semEnd = s => s && (s.t === "fall" ? new Date(s.y, 11, 15) : new Date(s.y, 4, 10));
+function programStart(p) { if (p.program_term && p.program_year) return p.program_term === "spring" ? new Date(p.program_year, 0, 10) : p.program_term === "summer" ? new Date(p.program_year, 5, 1) : new Date(p.program_year, 7, 20); return pDate(p.lab_start); }
+function fsrDate(p) { const f = firstSem(p); return f && (f.t === "fall" ? new Date(f.y + 1, 0, 31) : new Date(f.y, 5, 30)); }
+// Dec 15 review in academic year a (a = 2 is the first fall review after the first-semester review)
+function reviewDate(p, a) { const f = firstSem(p); return f && new Date(f.t === "fall" ? f.y + a - 1 : f.y + a - 2, 11, 15); }
+function currentSemNo(p) { const f = firstSem(p); if (!f) return null; for (let n = 1; n < 40; n++) if (semEnd(sem(p, n)) >= TODAY) return n; return null; }
+function defaultGrad(p) {
+  if (p.position === "phd") return semEnd(sem(p, p.entered_with === "masters" ? 8 : 10));
+  if (isMS(p)) return semEnd(sem(p, 4));
+  return pDate(p.end_date);
+}
+const gradDate = p => pDate(p.expected_grad) || defaultGrad(p);
+function gradSemStart(p) { const g = gradDate(p); if (!g) return null; const m = g.getMonth(); return m <= 4 ? new Date(g.getFullYear(), 0, 10) : m <= 7 ? new Date(g.getFullYear(), 5, 1) : new Date(g.getFullYear(), 7, 20); }
+function timeLimit(p) { const s = programStart(p); if (!s) return null; if (p.position === "phd") return new Date(s.getFullYear() + 7, s.getMonth(), s.getDate()); if (isMS(p)) return new Date(s.getFullYear() + 6, s.getMonth(), s.getDate()); return null; }
+function fundingEnd(p) { const s = programStart(p); if (!s) return null; const n = p.position === "phd" ? (p.entered_with === "masters" ? 4 : 5) : isMS(p) ? 2 : null; return n ? new Date(s.getFullYear() + n, s.getMonth(), s.getDate() - 1) : null; }
+
+const FORMS = "https://bsc.ua.edu/forms-for-graduate-students/";
+// Each step: key, title, due (Date), form, note, optional, auto (fn returning a done date or null)
+function steps(p) {
+  const out = [], add = (key, title, due, extra = {}) => out.push({ key, title, due, ...extra });
+  const grad = gradDate(p), fsr = fsrDate(p), gs = gradSemStart(p), defense = pDate(p.expected_defense);
+  const revDone = a => () => { const lo = new Date(reviewDate(p, a).getFullYear(), 7, 1), hi = new Date(lo.getFullYear() + 1, 5, 30); const r = mine("reviews").filter(r => r.kind === "annual" && pDate(r.held_on) >= lo && pDate(r.held_on) <= hi).sort((a, b) => a.held_on < b.held_on ? -1 : 1)[0]; return r && r.held_on; };
+  const fsrDone = () => mine("reviews").find(r => r.kind === "first_semester")?.held_on;
+  const annualReviews = (from) => { if (!grad || !firstSem(p)) return; for (let a = from; a < 12; a++) { const d = reviewDate(p, a); if (d > grad) break; add(`review_y${a}`, `Annual review, year ${a}`, d, { note: "Before Dec 15 with your committee, with a short presentation. Michael's written evaluation goes to the Chair by Jan 10. A Fail, or two Probationary Passes in any two years, means dismissal from the program.", auto: revDone(a), review: true }); } };
+  if (p.position === "phd") {
+    const prelims = semEnd(sem(p, 5)), defDue = defense || (grad && addDays(grad, -56));
+    add("rotations", "Research rotations", fsr, { optional: true });
+    add("mentor", "Research mentor chosen", fsr);
+    add("committee", "Ph.D. advisory committee chosen", fsr, { form: "Appointment or Change of Committee (Graduate School portal)", note: "At least 5 members, all Graduate Faculty, most in BSC, no more than 2 from outside the department." });
+    add("pos_committee", "Plan of Study given to the advisory committee", fsr);
+    add("bsc505", "BSC 505 Intro to Graduate Studies", semEnd(sem(p, 2)), { optional: p.entered_with === "masters", note: p.entered_with === "masters" ? "Can be waived with your advisor's OK because you entered with a master's." : "Required in your first year.", auto: () => firstCourse("BSC 505") });
+    add("fsr", "First-semester review (first annual evaluation)", fsr, { note: "By Jan 31 for fall starts (June 30 for spring). Michael sends a written evaluation to the Chair.", auto: fsrDone, review: true });
+    add("pos_office", "Plan of Study filed with the graduate program office", semEnd(sem(p, 2)), { form: "Plan of Study" });
+    annualReviews(2);
+    add("proposal", "Dissertation research proposal defended", reviewDate(p, 3), { note: "Send it to the committee at least a week before the review. The checklist expects it at the year-2 review; the toolkit's hard limit is the review in the fall of year 3. Include a budget." });
+    add("prelims", "Written and oral preliminary exams passed", prelims, { form: "Doctoral Qualifying Examination form", note: "By the end of your 5th semester. A one-year extension needs committee approval, requested a semester ahead. Missing it means no travel or departmental funding and a Probationary Pass until done." + (p.extension_note ? " Extension: " + p.extension_note : "") });
+    add("candidacy", "Admitted to candidacy", prelims && addDays(prelims, 30), { form: "Admission to Candidacy for the Doctoral Degree" });
+    add("bsc699", "Start BSC 699 dissertation credits", semStart(sem(p, 6)), { note: "From then on, at least 3 hours of BSC 699 every fall and spring (1 hour in the final semester with notice).", auto: () => firstCourse("BSC 699") });
+    add("external", "External member on the Dissertation Committee", defDue && addDays(defDue, -365), { form: "Appointment or Change of Doctoral Dissertation Committee", note: "In place at least a year before the defense. The committee stays at 5 or more members." });
+    add("manuscript", "First-author manuscript submitted to a peer-reviewed journal", defDue, { note: "Required before the defense, with data from your Ph.D. Proof goes to the department with the dissertation.", auto: firstAuthorSubmitted });
+    add("seminar_sched", "Departmental seminar date scheduled", gs && addDays(gs, -120), { note: "Book it with the seminar committee the semester before you graduate. Ph.D. students present in their last two semesters." });
+    add("apply", "Application for Degree submitted", gs && addDays(gs, 7), { form: "Application for Degree (myBama)", note: "First week of the semester you graduate." });
+    add("diss_committee", "Dissertation sent to the committee", defDue && addDays(defDue, -14), { note: "At least 2 weeks before the defense." });
+    add("defense", "Departmental seminar and oral defense", defDue, { form: "Doctoral Final Defense form", note: "No later than 6 weeks before graduation (the checklist says 8; plan on 8 so there's time for revisions before the dissertation is due). Check the Graduate School calendar. Target: end of year " + (p.entered_with === "masters" ? 4 : 5) + "." });
+    add("final", "Final dissertation submitted to the Graduate School", grad && addDays(grad, -42), { note: "Electronic submission, at least 6 weeks before graduation, plus the committee acceptance and ETD forms." });
+  } else if (isMS(p)) {
+    const plan2 = p.position === "ms_plan2", exam = defense || (grad && addDays(grad, plan2 ? -28 : -56));
+    add("rotations", "Research rotations", fsr, { optional: true });
+    add("mentor", "Research mentor chosen", fsr);
+    add("committee", "M.S. advisory committee chosen", fsr, { form: plan2 ? "Appointment of Master's Plan II Committee (department office)" : "Appointment or Change of Master's Thesis Committee", note: plan2 ? "At least 3 Graduate Faculty members." : "At least 3 Graduate Faculty members, exactly one from outside the department." });
+    add("bsc505", "BSC 505 Intro to Graduate Studies", semEnd(sem(p, 2)), { note: "Required in your first year.", auto: () => firstCourse("BSC 505") });
+    add("fsr", "First-semester review (first annual evaluation)", fsr, { note: "By Jan 31 for fall starts (June 30 for spring). Michael sends a written evaluation to the Chair.", auto: fsrDone, review: true });
+    if (plan2) add("capstone_choice", "Capstone option chosen (A research, B practicum, C literature survey)", semEnd(sem(p, 2)), { auto: () => p.capstone_option ? iso(TODAY) : null });
+    add("proposal", plan2 ? "Capstone proposal approved by the committee" : "M.S. research proposal approved by the committee", semEnd(sem(p, 2)));
+    add("pos_office", "Plan of Study filed with the graduate program office", semEnd(sem(p, 2)), { form: "Plan of Study" });
+    annualReviews(2);
+    add("apply", "Application for Degree submitted", gs && addDays(gs, 7), { form: "Application for Degree (myBama)", note: "First week of the semester you graduate." });
+    add("coursework", "Coursework complete", semEnd(sem(p, 4)), { note: "By the end of your 4th semester. See the Courses tab for the credit-hour check." });
+    if (plan2) {
+      add("report", "Capstone report to the committee and department office", exam && addDays(exam, -14), { note: "At least 14 days before the oral exam. Announce the seminar and exam to the department office at the same time, with a title and abstract." });
+      add("defense", p.capstone_option === "C" ? "Final oral examination" : "Formal departmental seminar and final oral examination", exam, { note: "By the end of your second year, and at least 2 weeks before graduation." });
+      add("completion", "Completion of Requirements for the Plan II M.S. form", grad && addDays(grad, -21), { form: "Completion of Requirements for the Plan II M.S. Degree (department office)", note: "After the oral exam, no later than 3 weeks before commencement." });
+    } else {
+      add("thesis_committee", "Thesis sent to the committee", exam && addDays(exam, -14), { note: "At least 2 weeks before the defense." });
+      add("defense", "Formal departmental seminar and thesis defense", exam, { form: "Thesis Final Defense form", note: "By the end of your second year, and no later than 6 weeks before graduation; plan on about 8 so there's time for revisions before the thesis is due. Notify the department office 14 days ahead with a title and abstract." });
+      add("final", "Final thesis submitted to the Graduate School", grad && addDays(grad, -42), { note: "Electronic submission, at least 6 weeks before graduation, plus the committee acceptance and ETD forms." });
+    }
+  } else if (p.position === "postdoc") {
+    const s = pDate(p.lab_start), end = pDate(p.end_date) || pDate(p.expected_grad);
+    add("idp", "Individual development plan written with Michael", s && addDays(s, 90));
+    if (s) for (let y = 1; y < 8; y++) { const d = new Date(s.getFullYear() + y, s.getMonth(), s.getDate()); if (end && d > end) break; if (y > 1 && d > addDays(TODAY, 800)) break; add(`checkin_y${y}`, `Annual check-in, year ${y}`, d, { auto: () => { const r = mine("reviews").find(r => (r.kind === "annual" || r.kind === "check_in") && Math.abs(pDate(r.held_on) - d) < 200 * 864e5); return r && r.held_on; }, review: true }); }
+    add("jobsearch", "Job search plan and materials ready", end && addDays(end, -365), { optional: true });
+    add("end", "End of appointment", end);
+  } else if (p.position === "undergrad") {
+    const s = pDate(p.lab_start);
+    add("project", "Research project defined with a mentor", s && addDays(s, 60));
+    add("present", "Present your research (e.g. UA's undergraduate research conference)", null, { optional: true });
+    add("thesis", "Honors thesis", gradDate(p) && addDays(gradDate(p), -30), { optional: true });
+    add("grad", "Graduation", gradDate(p));
+  }
+  // custom milestones Michael added
+  mine("ms").filter(m => m.key.startsWith("custom-")).forEach(m => out.push({ key: m.key, title: m.title || "Milestone", due: pDate(m.due_override), custom: true }));
+  // merge recorded rows
+  return out.map(s => {
+    const rec = mine("ms").find(m => m.key === s.key) || null;
+    const due = rec?.due_override ? pDate(rec.due_override) : s.due;
+    const autoDone = s.auto ? s.auto() : null;
+    const done = rec?.done_on || autoDone || null;
+    const skip = !!rec?.not_needed;
+    let state = done ? "done" : skip ? "skip" : !due ? "open" : due < TODAY ? "overdue" : daysTo(due) <= 60 ? "soon" : "open";
+    return { ...s, rec, due, done, autoDone: !rec?.done_on && autoDone, skip, state };
+  }).sort((a, b) => (a.due ? a.due.getTime() : 9e15) - (b.due ? b.due.getTime() : 9e15));
+}
+function progressPct(list) { const req = list.filter(s => !s.optional && !s.skip); if (!req.length) return 0; return Math.round(100 * req.filter(s => s.done).length / req.length); }
+function firstCourse(code) { const c = mine("courses").filter(c => norm(c.code) === norm(code) && c.status !== "planned" && c.status !== "dropped" && c.year).sort((a, b) => semKey(a) - semKey(b))[0]; return c ? iso(semStart({ t: c.term === "summer" ? "spring" : c.term, y: c.year })) : null; }
+const SUBMITTED = ["submitted", "in_review", "revision", "accepted", "published", "preprint"];
+function firstAuthorSubmitted() { const pp = mine("papers").filter(x => (x.role === "first" || x.role === "co_first") && SUBMITTED.includes(x.status) && x.from_program !== false); const d = pp.map(x => x.submitted_on || x.published_on).filter(Boolean).sort()[0]; return pp.length ? (d || iso(TODAY)) : null; }
+
+// ── Courses and plan-of-study rules ─────────────────────────────────────────────────────────────
+const norm = c => String(c || "").toUpperCase().replace(/\s+/g, " ").trim().replace(/^([A-Z]+)\s?(\d)/, "$1 $2");
+const num = c => parseInt((norm(c).match(/(\d{3})/) || [])[1] || "0", 10);
+const prefix = c => (norm(c).match(/^([A-Z]+)/) || [])[1] || "";
+const semKey = c => (c.year || 0) * 3 + ({ spring: 0, summer: 1, fall: 2 }[c.term] ?? 0);
+const PTS = { "A+": 4, A: 4, "A-": 3.7, "B+": 3.3, B: 3, "B-": 2.7, "C+": 2.3, C: 2, "C-": 1.7, "D+": 1.3, D: 1, "D-": .7, F: 0 };
+const PF_GRADES = ["P", "S", "U", "NC", "CR", "PASS", "FAIL"];
+const RESEARCH = ["BSC 598", "BSC 599", "BSC 698", "BSC 699"];
+function kindOf(c) { // "letter", "pf" or "fail"
+  const g = String(c.grade || "").toUpperCase().trim(), code = norm(c.code);
+  if (g && ["F", "U", "NC", "FAIL", "W", "WF", "I", "N"].includes(g)) return "fail";
+  if (code === "BSC 601" || PF_GRADES.includes(g)) return "pf";
+  if (PTS[g] != null) return "letter";
+  if (code === "BSC 598" || code === "BSC 698") return "pf";
+  return "letter"; // planned or in progress: assume letter-graded
+}
+function gpa(list) { let q = 0, h = 0; list.forEach(c => { const g = String(c.grade || "").toUpperCase().trim(); if (PTS[g] != null && !c.transfer) { q += PTS[g] * +c.credits; h += +c.credits; } }); return h ? q / h : null; }
+// Count credits under the program's caps. Returns {checks:[{label, need, have, ok, note}], flags:[]}.
+function creditRules(p, courses) {
+  const cs = courses.filter(c => c.status !== "dropped" && kindOf(c) !== "fail");
+  const sum = f => cs.filter(f).reduce((s, c) => s + (+c.credits || 0), 0);
+  const is = code => c => norm(c.code) === code;
+  const flags = [];
+  const transfer = sum(c => c.transfer);
+  if (p.position === "phd") {
+    const r699 = sum(is("BSC 699"));
+    if (cs.some(is("BSC 599"))) flags.push("BSC 599 can't count toward a Ph.D.");
+    const low = cs.filter(c => num(c.code) && num(c.code) < 500); if (low.length) flags.push(`Courses below 500 don't count toward a Ph.D.: ${low.map(c => norm(c.code)).join(", ")}`);
+    const other = cs.filter(c => !["BSC 699", "BSC 599"].includes(norm(c.code)) && !(num(c.code) && num(c.code) < 500));
+    const L = other.filter(c => kindOf(c) === "letter"), F = other.filter(c => kindOf(c) === "pf");
+    const s = l => l.reduce((a, c) => a + (+c.credits || 0), 0);
+    const g507 = Math.min(3, s(L.filter(is("BSC 507")))), g607 = Math.min(3, s(L.filter(is("BSC 607"))));
+    const graded = s(L.filter(c => !["BSC 507", "BSC 607"].includes(norm(c.code)))) + g507 + g607;
+    const pf601 = Math.min(4, s(F.filter(is("BSC 601")))), pf = Math.min(6, s(F.filter(c => norm(c.code) !== "BSC 601")) + pf601);
+    const bsc = s(L.filter(c => prefix(c.code) === "BSC" && !["BSC 507", "BSC 607"].includes(norm(c.code)))) + g507 + g607 + Math.min(pf, pf601 + s(F.filter(c => prefix(c.code) === "BSC" && norm(c.code) !== "BSC 601")));
+    if (transfer > 18) flags.push(`Only 18 transfer hours can count; ${transfer} are listed.`);
+    return { flags, checks: [
+      { label: "Total graduate credit hours", need: 54, have: r699 + graded + pf },
+      { label: "BSC 699 dissertation research", need: 18, have: r699 },
+      { label: "Hours other than BSC 699", need: 36, have: graded + pf },
+      { label: "Letter-graded hours (507 and 607 count up to 3 each)", need: 30, have: graded },
+      { label: "Pass/fail hours that count (max 6, BSC 601 up to 4)", need: null, have: pf, note: "Continuous enrollment in BSC 601 is still required every semester." },
+      { label: "Hours with the BSC prefix (other than 699)", need: 24, have: bsc } ] };
+  }
+  // M.S.
+  const plan2 = p.position === "ms_plan2", opt = p.capstone_option;
+  if (plan2 && cs.some(is("BSC 599"))) flags.push("BSC 599 can't count toward a Plan II M.S.");
+  if (!plan2 && cs.some(is("BSC 598"))) flags.push("BSC 598 can't count toward a Plan I M.S.");
+  if (plan2 && opt === "B" && cs.some(is("BSC 598"))) flags.push("Capstone option B: BSC 598 can't count.");
+  if (plan2 && opt === "C" && cs.some(c => ["BSC 507", "BSC 598", "BSC 607", "BSC 698"].includes(norm(c.code)))) flags.push("Capstone option C: BSC 507, 598, 607 and 698 can't count.");
+  const four = cs.filter(c => num(c.code) >= 400 && num(c.code) < 500);
+  if (four.some(c => prefix(c.code) === "BSC")) flags.push("400-level BSC courses don't count; 400-level courses must be outside the department (with the Graduate School form approved beforehand).");
+  if (four.reduce((a, c) => a + +c.credits, 0) > 6) flags.push("No more than 6 hours at the 400 level can count.");
+  if (cs.some(c => num(c.code) && num(c.code) < 400)) flags.push("Courses below 400 don't count for graduate credit.");
+  if (transfer > 12) flags.push(`Only 12 transfer hours can count; ${transfer} are listed.`);
+  const usable = cs.filter(c => !(num(c.code) && num(c.code) < 400) && !(num(c.code) < 500 && num(c.code) >= 400 && prefix(c.code) === "BSC"));
+  const s = l => l.reduce((a, c) => a + (+c.credits || 0), 0);
+  const r599 = plan2 ? 0 : Math.min(6, s(usable.filter(is("BSC 599"))));
+  const other = usable.filter(c => norm(c.code) !== "BSC 599");
+  const L = other.filter(c => kindOf(c) === "letter"), F = other.filter(c => kindOf(c) === "pf");
+  const g5067 = Math.min(6, s(L.filter(c => ["BSC 507", "BSC 607"].includes(norm(c.code)))));
+  const graded = s(L.filter(c => !["BSC 507", "BSC 607"].includes(norm(c.code)))) + g5067;
+  const pf601 = Math.min(4, s(F.filter(is("BSC 601")))), pf = Math.min(5, s(F.filter(c => norm(c.code) !== "BSC 601")) + (plan2 ? s(F.filter(is("BSC 601"))) : pf601));
+  const total = r599 + graded + Math.min(5, pf);
+  const isB = c => ["BSC", "MS"].includes(prefix(c.code));
+  const bscms = r599 + s(L.filter(c => isB(c) && !["BSC 507", "BSC 607"].includes(norm(c.code)))) + g5067 + Math.min(Math.min(5, pf), s(F.filter(isB)));
+  const checks = [{ label: "Total graduate credit hours", need: 30, have: total }];
+  if (!plan2) checks.push({ label: "BSC 599 thesis research (only 6 count)", need: 6, have: r599 }, { label: "Hours other than BSC 599", need: 24, have: graded + Math.min(5, pf) });
+  checks.push({ label: `Letter-graded hours (BSC 507 + 607 count up to 6)`, need: plan2 ? 25 : 19, have: graded },
+    { label: "Pass/fail hours that count (max 5" + (plan2 ? ", BSC 601 and 598)" : ", BSC 601 up to 4)"), need: null, have: Math.min(5, pf) },
+    { label: "Hours with the BSC or MS prefix", need: 18, have: bscms });
+  if (plan2 && opt === "B") checks.push({ label: "Capstone B: BSC 507 research practicum", need: 6, have: s(L.filter(is("BSC 507"))) });
+  return { flags, checks };
+}
+// Semester-by-semester checks: BSC 601 each fall/spring, full-time load, continuous BSC 699.
+function semesterChecks(p) {
+  const out = [], cs = mine("courses").filter(c => c.status !== "dropped" && c.status !== "planned");
+  const cur = currentSemNo(p); if (!cur || !isGrad(p)) return out;
+  let started699 = false;
+  for (let n = 1; n <= cur; n++) {
+    const s = sem(p, n), here = cs.filter(c => c.term === s.t && c.year === s.y);
+    const hrs = here.reduce((a, c) => a + (+c.credits || 0), 0);
+    const label = termName(s.t, s.y);
+    if (!here.length) { out.push({ sem: label, msg: "No courses entered yet." }); continue; }
+    if (!here.some(c => norm(c.code) === "BSC 601")) out.push({ sem: label, msg: "No BSC 601 seminar (required every semester in residence)." });
+    if (hrs < 6) out.push({ sem: label, msg: `${hrs} credit hours; full-time is at least 6 (not counting GTA hours).` });
+    if (hrs > 15) out.push({ sem: label, msg: `${hrs} credit hours; the maximum is 15.` });
+    const h699 = here.filter(c => norm(c.code) === "BSC 699").reduce((a, c) => a + +c.credits, 0);
+    if (p.position === "phd" && started699 && h699 < 3 && n < cur) out.push({ sem: label, msg: `Only ${h699} hours of BSC 699; once started, at least 3 every semester (1 allowed in the final semester).` });
+    if (h699 > 0) started699 = true;
+  }
+  return out;
+}
+
+// ── Rendering ───────────────────────────────────────────────────────────────────────────────────
+function render() {
+  const tabs = document.getElementById("tabs"), main = document.getElementById("main");
+  if (view === "everyone") {
+    tabs.innerHTML = `<button class="active">Everyone</button>`;
+    main.innerHTML = renderEveryone(); return;
+  }
+  const p = P(); if (!p) { view = "everyone"; return render(); }
+  const T = [["overview", "Overview"], ["milestones", "Milestones"], ["courses", "Courses"], ["papers", "Papers"], ["activities", "Talks, awards & more"], ["support", "Support & letters"], ["updates", "Updates"], ["profile", "Profile"], ["cv", "CV"]];
+  if (isMentor) T.push(["notes", "My notes"]);
+  tabs.innerHTML = (isMentor ? `<button onclick="goEveryone()">← Everyone</button><span class="sep"></span>` : "") + T.map(([k, l]) => `<button class="${tab === k ? "active" : ""}" onclick="setTab('${k}')">${l}</button>`).join("");
+  const fn = { overview: renderOverview, milestones: renderMilestones, courses: renderCourses, papers: renderPapers, activities: renderActivities, support: renderSupport, updates: renderUpdates, profile: renderProfile, cv: renderCV, notes: renderNotes }[tab];
+  main.innerHTML = fn(p);
+}
+function setTab(t) { tab = t; render(); window.scrollTo(0, 0); }
+function goEveryone() { view = "everyone"; personId = null; render(); }
+function openPerson(id) { personId = id; view = "person"; tab = "overview"; render(); window.scrollTo(0, 0); }
+function head(p, title, sub, tools = "") {
+  return `<div class="page-head"><div><h2>${esc(title)}</h2><p>${sub}</p></div><div class="tools no-print">${tools}</div></div>`;
+}
+const personSub = p => [POS[p.position], p.program_term && `entered ${termName(p.program_term, p.program_year)}`, p.lab_start && `in the lab since ${fmtMY(p.lab_start)}`].filter(Boolean).map(esc).join(" · ");
+
+// Mentor home ----------------------------------------------------------------------------------------
+function renderEveryone() {
+  const order = ["phd", "ms_plan1", "ms_plan2", "postdoc", "undergrad", "technician", "other"];
+  const ppl = D.people.slice().sort((a, b) => (a.status !== "active") - (b.status !== "active") || order.indexOf(a.position) - order.indexOf(b.position) || a.name.localeCompare(b.name));
+  const reqs = D.letters.filter(l => l.status === "requested" || l.status === "writing");
+  const unreplied = D.updates.filter(u => !u.mentor_reply);
+  let rows = "";
+  ppl.forEach(p => {
+    personId = p.person_id;
+    const st = steps(p), pct = progressPct(st), next = st.find(s => !s.done && !s.skip && !s.optional && s.due), over = st.filter(s => s.state === "overdue").length;
+    const tl = timeLimit(p), lastU = D.updates.filter(u => u.person_id === p.person_id).map(u => u.created_at).sort().pop();
+    const cur = currentSemNo(p);
+    rows += `<tr class="click" onclick="openPerson('${p.person_id}')">
+      <td><b>${esc(p.name)}</b>${p.status !== "active" ? ` <span class="badge">${esc(p.status)}</span>` : ""}${p.user_id ? "" : ` <span class="badge warn" title="Not linked to a Muninn account, so they can't sign in yet">no sign-in</span>`}<div class="hint" style="margin:0">${esc(POS_SHORT[p.position])}${isGrad(p) && cur ? ` · semester ${cur}` : ""}</div></td>
+      <td><div class="bar"><div style="width:${pct}%"></div></div><div class="hint" style="margin:2px 0 0">${pct}%</div></td>
+      <td>${next ? `${esc(next.title)}<div class="hint" style="margin:0">${fmtD(next.due)}</div>` : "—"}</td>
+      <td>${over ? `<span class="badge bad">${over} overdue</span>` : `<span class="badge ok">on track</span>`}</td>
+      <td>${tl ? `${fmtMY(tl)}<div class="hint" style="margin:0">${yrs(daysTo(tl))} yrs left</div>` : "—"}</td>
+      <td>${lastU ? fmtD(lastU) : "—"}</td></tr>`;
+  });
+  personId = null;
+  return head(null, "Everyone", "Each lab member's progress at a glance. Click someone to open their page. They see only their own page; you see everyone's.", `<button class="primary" onclick="editPerson()">Add a person</button>`) +
+    (reqs.length ? `<div class="callout">Letter requests waiting: ${reqs.map(l => `<a onclick="openPerson('${l.person_id}');setTab('support')">${esc(nameOf(l.person_id))}: ${esc(l.recipient)}${l.due_on ? " (due " + fmtD(l.due_on) + ")" : ""}</a>`).join(" · ")}</div>` : "") +
+    (unreplied.length ? `<div class="callout info">New updates without a reply: ${[...new Set(unreplied.map(u => u.person_id))].map(id => `<a onclick="openPerson('${id}');setTab('updates')">${esc(nameOf(id))}</a>`).join(" · ")}</div>` : "") +
+    `<div class="card"><div class="table-wrap"><table><thead><tr><th>Person</th><th>Progress</th><th>Next deadline</th><th>Status</th><th>Time limit</th><th>Last update</th></tr></thead><tbody>${rows || `<tr><td colspan="6" class="empty">No one yet. Add a person to start.</td></tr>`}</tbody></table></div></div>`;
+}
+const nameOf = id => D.people.find(p => p.person_id === id)?.name || "";
+
+// Overview -------------------------------------------------------------------------------------------
+function gaugeSVG(pct) {
+  const L = Math.PI * 80, a = Math.PI * (1 - pct / 100), nx = 100 + 62 * Math.cos(a), ny = 100 - 62 * Math.sin(a);
+  return `<svg viewBox="0 0 200 120" width="230" aria-label="${pct}% of milestones done">
+    <path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="#e8ede3" stroke-width="16" stroke-linecap="round"/>
+    <path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="url(#gg)" stroke-width="16" stroke-linecap="round" stroke-dasharray="${L * pct / 100} ${L}"/>
+    <defs><linearGradient id="gg" x1="0" x2="1"><stop offset="0" stop-color="#e3a92f"/><stop offset=".5" stop-color="#00a583"/><stop offset="1" stop-color="#007A62"/></linearGradient></defs>
+    <line x1="100" y1="100" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="#002400" stroke-width="3" stroke-linecap="round"/><circle cx="100" cy="100" r="6" fill="#002400"/>
+    <text x="16" y="117" font-size="10" fill="#5c6b55">Start</text><text x="184" y="117" font-size="10" fill="#5c6b55" text-anchor="end">Done</text></svg>`;
+}
+function timelineHTML(p, st) {
+  const start = programStart(p) || pDate(p.lab_start), end = gradDate(p);
+  if (!start || !end || end <= start) return `<p class="hint">Add a start date and expected ${isGrad(p) ? "graduation" : "end"} date on the Profile tab to see the timeline.</p>`;
+  const span = end - start, pos = d => Math.max(0, Math.min(100, (d - start) / span * 100));
+  const todayPct = pos(TODAY);
+  let yrsHtml = ""; for (let y = start.getFullYear() + 1; y <= end.getFullYear(); y++) { const d = new Date(y, 0, 1); yrsHtml += `<span class="yr" style="left:${pos(d)}%">${y}</span>`; }
+  const dots = st.filter(s => s.due && s.due >= start && s.due <= addDays(end, 1)).map(s => `<span class="dot ${s.state}" style="left:${pos(s.due)}%" title="${esc(s.title)} · ${s.done ? "done " + fmtD(s.done) : "due " + fmtD(s.due)}"></span>`).join("");
+  return `<div class="tl"><span class="end" style="left:0">${fmtMY(start)}</span><span class="end" style="right:0">${isGrad(p) ? "Graduate" : "End"} ${fmtMY(end)}</span>
+    <div class="rail"><div class="fill" style="width:${todayPct}%"></div></div>${dots}
+    ${TODAY >= start && TODAY <= end ? `<span class="today" style="left:${todayPct}%"><span>Today</span></span>` : ""}${yrsHtml}</div>
+    <div class="legend"><span><i style="background:var(--teal)"></i>Done</span><span><i style="background:#e3a92f"></i>Due within 60 days</span><span><i style="background:var(--danger)"></i>Overdue</span><span><i style="background:#fff;border:1px solid #c9d2c2"></i>Coming up</span></div>`;
+}
+function alertsFor(p, st) {
+  const a = [];
+  const over = st.filter(s => s.state === "overdue"); if (over.length) a.push(["bad", `Overdue: ${over.map(s => esc(s.title)).join("; ")}.`]);
+  const tl = timeLimit(p);
+  if (tl) { const d = daysTo(tl); a.push([d < 365 ? "bad" : d < 730 ? "" : "info", `Graduate School time limit: everything must be done by <b>${fmtD(tl)}</b> (${p.position === "phd" ? "7 years from entering the Ph.D. program" : "6 calendar years"}). ${d > 0 ? yrs(d) + " years left." : "This date has passed."}`]); }
+  const fe = fundingEnd(p);
+  if (fe) a.push([daysTo(fe) < 180 ? "" : "info", `Department funding commitment runs to about <b>${fmtMY(fe)}</b> (${p.position === "phd" ? (p.entered_with === "masters" ? "4 years for students entering with a master's" : "5 years for students entering with a bachelor's") : "2 years for M.S. students"}).`]);
+  const prob = mine("reviews").filter(r => r.result === "probationary").length, fail = mine("reviews").some(r => r.result === "fail");
+  if (fail) a.push(["bad", "An annual review was recorded as Fail."]);
+  else if (prob === 1) a.push(["", "One Probationary Pass on record. A second one in any year means dismissal, so keep the improvement plan on track."]);
+  else if (prob >= 2) a.push(["bad", "Two Probationary Passes on record."]);
+  const g = gpa(mine("courses")); if (g != null && g < 3) a.push(["bad", `GPA is ${g.toFixed(2)}; at least 3.0 is needed for good standing and to hold an assistantship.`]);
+  return a.map(([c, t]) => `<div class="callout ${c}">${t}</div>`).join("");
+}
+function renderOverview(p) {
+  const st = steps(p), pct = progressPct(st), next = st.filter(s => !s.done && !s.skip && !s.optional).slice(0, 6);
+  const cs = mine("courses"), g = gpa(cs), cur = currentSemNo(p);
+  const papers = mine("papers"), pubs = papers.filter(x => x.status === "published" || x.status === "accepted").length;
+  const money_ = mine("items").filter(i => ["grant", "fellowship", "travel_award", "award"].includes(i.kind) && i.status !== "declined" && i.status !== "applied" && i.status !== "planned").reduce((s, i) => s + (+i.amount || 0), 0);
+  const support = mine("support").reduce((s, x) => s + (+x.amount || 0), 0);
+  let credit = "";
+  if (isGrad(p)) { const r = creditRules(p, cs.filter(c => c.status === "done" || c.status === "in_progress")); const tot = r.checks[0]; credit = `<div class="tile"><div class="k">Credit hours</div><div class="v">${tot.have} / ${tot.need}</div><div class="s">done or in progress</div></div>`; }
+  const tools = `<button onclick="setTab('updates')">Post an update</button>`;
+  return head(p, p.name, personSub(p), tools) + `
+  <div class="card"><div class="card-body hero">
+    <div class="gauge">${gaugeSVG(pct)}<div class="pct">${pct}%</div><div class="lbl">of ${isGrad(p) ? "degree milestones" : "milestones"} done</div></div>
+    <div>${timelineHTML(p, st)}</div>
+  </div></div>
+  ${alertsFor(p, st)}
+  <div class="tiles">
+    ${isGrad(p) && cur ? `<div class="tile"><div class="k">Semester</div><div class="v">${cur}</div><div class="s">${termName(sem(p, cur).t, sem(p, cur).y)}</div></div>` : ""}
+    ${credit}
+    ${g != null ? `<div class="tile"><div class="k">GPA</div><div class="v">${g.toFixed(2)}</div><div class="s">UA letter grades</div></div>` : ""}
+    <div class="tile"><div class="k">Papers</div><div class="v">${papers.length}</div><div class="s">${pubs} published or accepted</div></div>
+    <div class="tile"><div class="k">Awards &amp; grants won</div><div class="v">${money(money_) || "$0"}</div><div class="s">${mine("items").filter(i => ["grant", "fellowship", "travel_award", "award"].includes(i.kind)).length} entered</div></div>
+    <div class="tile"><div class="k">Lab support</div><div class="v">${money(support) || "$0"}</div><div class="s">travel, registration and more</div></div>
+    <div class="tile"><div class="k">Letters from Michael</div><div class="v">${mine("letters").filter(l => l.status === "written").length}</div><div class="s">${mine("letters").filter(l => l.status === "requested").length} requested</div></div>
+  </div>
+  <div class="two">
+    <div class="card"><div class="card-head"><h3>Next up</h3><a onclick="setTab('milestones')" class="sub">All milestones →</a></div>
+      <div class="table-wrap"><table><tbody>${next.map(s => `<tr><td>${esc(s.title)}${s.optional ? ' <span class="badge">optional</span>' : ""}</td><td class="num">${s.due ? fmtD(s.due) : ""}<br>${stateBadge(s)}</td></tr>`).join("") || `<tr><td class="empty">Everything's done.</td></tr>`}</tbody></table></div></div>
+    <div class="card"><div class="card-head"><h3>Latest update</h3><a onclick="setTab('updates')" class="sub">All updates →</a></div><div class="card-body">${latestUpdate()}</div></div>
+  </div>`;
+}
+function stateBadge(s) {
+  if (s.done) return `<span class="badge ok">done ${fmtD(s.done)}</span>`;
+  if (s.skip) return `<span class="badge">not needed</span>`;
+  if (!s.due) return "";
+  const d = daysTo(s.due);
+  if (d < 0) return `<span class="badge bad">${-d} days overdue</span>`;
+  if (d <= 60) return `<span class="badge warn">in ${d} days</span>`;
+  return `<span class="badge">in ${d > 120 ? Math.round(d / 30) + " months" : d + " days"}</span>`;
+}
+function latestUpdate() {
+  const u = mine("updates").sort((a, b) => a.created_at < b.created_at ? 1 : -1)[0];
+  if (!u) return `<p class="hint">No updates yet. Post one every few weeks: what got done, what's next, and where you're stuck.</p>`;
+  return updateHTML(u);
+}
+
+// Milestones -----------------------------------------------------------------------------------------
+function renderMilestones(p) {
+  const st = steps(p);
+  const rows = st.map(s => `<tr class="ms-row click" onclick="editMilestone('${s.key}')">
+    <td><span class="chk ${s.done ? "on" : s.skip ? "na" : ""}">${s.done ? "✓" : s.skip ? "–" : ""}</span></td>
+    <td><div class="ms-title">${esc(s.title)}${s.optional ? ' <span class="badge">optional</span>' : ""}${s.custom ? ' <span class="badge blue">added by Michael</span>' : ""}</div>
+      ${s.note ? `<div class="ms-note">${esc(s.note)}</div>` : ""}${s.form ? `<div class="ms-note">Form: <a href="${FORMS}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(s.form)}</a></div>` : ""}
+      ${s.rec?.notes ? `<div class="ms-note"><i>${esc(s.rec.notes)}</i></div>` : ""}</td>
+    <td class="num">${s.due ? fmtD(s.due) : "—"}${s.rec?.due_override ? '<div class="hint" style="margin:0">moved by Michael</div>' : ""}</td>
+    <td>${stateBadge(s)}${s.autoDone ? '<div class="hint" style="margin:2px 0 0">from your records</div>' : ""}${s.rec?.verified_on ? `<div><span class="badge blue" title="Michael signed off">✓ Michael ${fmtD(s.rec.verified_on)}</span></div>` : ""}</td></tr>`).join("");
+  const revs = mine("reviews").sort((a, b) => a.held_on < b.held_on ? 1 : -1);
+  const RES = { pass: ["ok", "Pass"], probationary: ["warn", "Probationary pass"], fail: ["bad", "Fail"] };
+  return head(p, "Milestones", `${esc(POS[p.position])}${isGrad(p) ? " · from the 2026–27 BSC Graduate Student Toolkit and timeline checklist. Deadlines are worked out from the semester you entered; Michael can move one if a different date was agreed." : ""} Click a step to record when it was done.`,
+    (isMentor ? `<button onclick="addCustomMilestone()">Add a milestone</button>` : "") + `<a href="${FORMS}" target="_blank" rel="noopener"><button>BSC forms</button></a>`) +
+    `<div class="card"><div class="table-wrap"><table><thead><tr><th></th><th>Step</th><th class="num">Due</th><th>Status</th></tr></thead><tbody>${rows || `<tr><td colspan="4" class="empty">${isGrad(p) ? "Add the semester you entered the program on the Profile tab to see your milestones." : "No milestones yet."}</td></tr>`}</tbody></table></div></div>
+    <div class="card"><div class="card-head"><h3>${isGrad(p) ? "Annual reviews" : "Reviews and check-ins"}</h3>${isMentor ? `<button class="sm" onclick="editRec('reviews')">Record a review</button>` : ""}</div>
+    <div class="table-wrap"><table><thead><tr><th>Date</th><th>Kind</th><th>Result</th><th>Evaluation sent</th><th>Notes</th></tr></thead><tbody>
+    ${revs.map(r => `<tr class="${isMentor ? "click" : ""}" ${isMentor ? `onclick="editRec('reviews','${r.review_id}')"` : ""}><td>${fmtD(r.held_on)}</td><td>${esc({ first_semester: "First-semester review", annual: "Annual review", follow_up: "Follow-up", check_in: "Check-in" }[r.kind])}</td><td>${r.result ? `<span class="badge ${RES[r.result][0]}">${RES[r.result][1]}</span>` : ""}</td><td>${fmtD(r.report_sent_on)}</td><td>${esc(r.notes || "")}</td></tr>`).join("") || `<tr><td colspan="5" class="empty">No reviews recorded yet.</td></tr>`}</tbody></table></div></div>`;
+}
+function editMilestone(key) {
+  const p = P(), s = steps(p).find(x => x.key === key); if (!s) return;
+  const r = s.rec || {};
+  const body = `<p style="margin-top:0"><b>${esc(s.title)}</b>${s.due ? `<br><span class="hint">Due ${fmtD(s.due)}</span>` : ""}</p>
+    ${s.autoDone ? `<div class="callout info">Marked done from your records (${fmtD(s.autoDone)}). You can still enter a date here.</div>` : ""}
+    <div class="grid"><div><label>Date done</label><input type="date" id="f-done" value="${r.done_on || ""}"></div>
+    ${isMentor ? `<div><label>Move the due date to</label><input type="date" id="f-due" value="${r.due_override || ""}"></div><div><label>Michael signed off on</label><input type="date" id="f-ver" value="${r.verified_on || ""}"></div>` : ""}
+    <div class="full"><label><input type="checkbox" id="f-na" ${r.not_needed ? "checked" : ""}> Not needed for me${s.optional ? "" : " (e.g. waived)"}</label></div>
+    <div class="full"><label>Notes</label><textarea id="f-notes">${esc(r.notes || "")}</textarea></div></div>
+    ${!isMentor && r.verified_on ? `<p class="hint">Michael signed this off on ${fmtD(r.verified_on)}. Changing the date clears the sign-off.</p>` : ""}`;
+  const left = isMentor && s.custom ? `<button class="danger left" onclick="delMilestone('${r.milestone_id}')">Delete</button>` : "";
+  modal("Milestone", body, async () => {
+    const v = { done_on: val("f-done"), not_needed: document.getElementById("f-na").checked, notes: val("f-notes") };
+    if (isMentor) { v.due_override = val("f-due"); v.verified_on = val("f-ver"); }
+    if (r.milestone_id) await ok(sb.from("pm_milestones").update(v).eq("milestone_id", r.milestone_id));
+    else await ok(sb.from("pm_milestones").insert({ person_id: p.person_id, key, ...v }));
+    await loadOne("ms"); closeModal(); render(); toast("Saved");
+  }, "Save", { left });
+}
+function addCustomMilestone() {
+  modal("Add a milestone", `<div class="grid"><div class="full"><label>What needs to happen</label><input id="f-title" placeholder="e.g. Submit chapter 2 draft"></div><div><label>Due</label><input type="date" id="f-due"></div><div class="full"><label>Notes</label><textarea id="f-notes"></textarea></div></div>`, async () => {
+    const t = val("f-title"); if (!t) return mErr("Say what the milestone is.");
+    await ok(sb.from("pm_milestones").insert({ person_id: personId, key: "custom-" + Date.now().toString(36), title: t, due_override: val("f-due"), notes: val("f-notes") }));
+    await loadOne("ms"); closeModal(); render(); toast("Added");
+  }, "Add");
+}
+async function delMilestone(id) { if (!confirm("Delete this milestone?")) return; await ok(sb.from("pm_milestones").delete().eq("milestone_id", id)); await loadOne("ms"); closeModal(); render(); }
+const val = id => { const e = document.getElementById(id); if (!e) return null; const v = e.value.trim(); return v === "" ? null : v; };
+
+// Courses --------------------------------------------------------------------------------------------
+function renderCourses(p) {
+  const cs = mine("courses").slice().sort((a, b) => semKey(a) - semKey(b) || norm(a.code).localeCompare(norm(b.code)));
+  const ST = { planned: ["blue", "planned"], in_progress: ["warn", "in progress"], done: ["ok", "done"], dropped: ["", "dropped"] };
+  let rows = "", last = null;
+  cs.forEach(c => {
+    const g = c.year ? termName(c.term, c.year) : "No semester";
+    if (g !== last) { rows += `<tr class="group"><td colspan="6">${esc(g)}${c.year ? ` · ${cs.filter(x => x.term === c.term && x.year === c.year && x.status !== "dropped").reduce((a, x) => a + +x.credits, 0)} hrs` : ""}</td></tr>`; last = g; }
+    rows += `<tr class="click" onclick="editRec('courses','${c.course_id}')"><td><b>${esc(norm(c.code))}</b>${c.transfer ? ' <span class="badge">transfer</span>' : ""}</td><td>${esc(c.title || "")}</td><td class="num">${+c.credits}</td><td>${esc(c.grade || "")}</td><td><span class="badge ${ST[c.status][0]}">${ST[c.status][1]}</span></td><td class="hint" style="margin:0">${esc(c.notes || "")}</td></tr>`;
+  });
+  let rules = "";
+  if (isGrad(p)) {
+    const done = creditRules(p, cs.filter(c => c.status === "done" || c.status === "in_progress")), all = creditRules(p, cs.filter(c => c.status !== "dropped"));
+    rules = `<div class="card"><div class="card-head"><h3>Plan of Study check</h3><span class="sub">${esc(POS[p.position])} requirements from the toolkit</span></div>
+    <div class="table-wrap"><table><thead><tr><th>Requirement</th><th class="num">Needed</th><th class="num">Done or in progress</th><th class="num">With planned courses</th></tr></thead><tbody>
+    ${done.checks.map((c, i) => { const a = all.checks[i]; const cls = c.need == null ? "" : c.have >= c.need ? "rule-ok" : a.have >= c.need ? "rule-plan" : "rule-bad"; return `<tr><td>${esc(c.label)}${c.note ? `<div class="hint" style="margin:0">${esc(c.note)}</div>` : ""}</td><td class="num">${c.need ?? "—"}</td><td class="num ${cls}">${c.have}</td><td class="num">${a.have}</td></tr>`; }).join("")}
+    </tbody></table></div>
+    <div class="card-body" style="padding-top:8px">${[...new Set([...all.flags])].map(f => `<div class="callout bad">${esc(f)}</div>`).join("")}
+    ${semesterChecks(p).map(x => `<div class="callout"><b>${esc(x.sem)}:</b> ${esc(x.msg)}</div>`).join("")}
+    <p class="hint">Green: met. Amber: met once planned courses are done. Red: not yet. This is a guide; the graduate program office has the final word. ${p.position === "phd" ? "No 400-level courses count toward a Ph.D." : "400-level courses count only if they're outside BSC, carry extra work, and the Graduate School form was approved first."}</p></div></div>`;
+  }
+  const tools = `<button class="primary" onclick="editRec('courses')">Add a course</button>${isGrad(p) ? `<button onclick="add601()">Add BSC 601 for missing semesters</button>` : ""}<button onclick="window.print()">Print plan of study</button>`;
+  return head(p, "Courses", "Everything taken, in progress or planned. Planned courses make up your Plan of Study, so keep them here instead of on paper.", tools) + rules +
+    `<div class="card"><div class="table-wrap"><table><thead><tr><th>Course</th><th>Title</th><th class="num">Hours</th><th>Grade</th><th>Status</th><th>Notes</th></tr></thead><tbody>${rows || `<tr><td colspan="6" class="empty">No courses yet.</td></tr>`}</tbody></table></div></div>`;
+}
+async function add601() {
+  const p = P(), cur = currentSemNo(p); if (!cur) return toast("Add the semester you entered the program on the Profile tab first.", true);
+  const have = mine("courses").filter(c => norm(c.code) === "BSC 601"), rows = [];
+  for (let n = 1; n <= cur; n++) { const s = sem(p, n); if (!have.some(c => c.term === s.t && c.year === s.y)) rows.push({ person_id: p.person_id, code: "BSC 601", title: "Biological Sciences Seminar", term: s.t, year: s.y, credits: 1, grade: n < cur ? "P" : null, status: n < cur ? "done" : "in_progress" }); }
+  if (!rows.length) return toast("BSC 601 is already listed for every semester.");
+  if (!confirm(`Add BSC 601 for ${rows.length} semester${rows.length > 1 ? "s" : ""} (${rows.map(r => termName(r.term, r.year)).join(", ")})?`)) return;
+  await ok(sb.from("pm_courses").insert(rows)); await loadOne("courses"); render(); toast("Added");
+}
+
+// Generic record editor --------------------------------------------------------------------------------
+const yearNow = TODAY.getFullYear();
+const KINDS = { talk: "Talk", poster: "Poster", award: "Award or honor", grant: "Grant", fellowship: "Fellowship", travel_award: "Travel award", teaching: "Teaching", mentoring: "Mentoring", service: "Service", outreach: "Outreach", workshop: "Workshop or training", fieldwork: "Fieldwork or collecting trip", skill: "Skill or method", other: "Other" };
+const FIELDS = {
+  courses: { title: "Course", fields: [
+    { k: "code", l: "Course number", ph: "BSC 601", req: true }, { k: "title", l: "Title", ph: "Biological Sciences Seminar", full: true },
+    { k: "term", l: "Semester", t: "select", o: [["fall", "Fall"], ["spring", "Spring"], ["summer", "Summer"]] }, { k: "year", l: "Year", t: "number", def: yearNow },
+    { k: "credits", l: "Credit hours", t: "number", def: 3, step: ".5" }, { k: "grade", l: "Grade", ph: "A, B+, P… (blank if not yet)" },
+    { k: "status", l: "Status", t: "select", o: [["done", "Done"], ["in_progress", "In progress"], ["planned", "Planned"], ["dropped", "Dropped"]], def: "done" },
+    { k: "transfer", l: "Transfer credit from another school", t: "check" }, { k: "institution", l: "School (transfer only)" }, { k: "notes", l: "Notes", t: "area", full: true }] },
+  papers: { title: "Paper", fields: [
+    { k: "title", l: "Title", req: true, full: true }, { k: "authors", l: "Authors, in order", ph: "Smith J, McKain MR", full: true },
+    { k: "role", l: "Your role", t: "select", o: [["first", "First author"], ["co_first", "Co-first author"], ["coauthor", "Coauthor"], ["senior", "Senior author"], ["corresponding", "Corresponding author"]], def: "first" },
+    { k: "status", l: "Status", t: "select", o: [["idea", "Idea"], ["in_prep", "In prep"], ["submitted", "Submitted"], ["in_review", "In review"], ["revision", "Revising"], ["accepted", "Accepted"], ["published", "Published"], ["preprint", "Preprint"]], def: "in_prep" },
+    { k: "journal", l: "Journal" }, { k: "year", l: "Year", t: "number" }, { k: "doi", l: "DOI" }, { k: "submitted_on", l: "Submitted", t: "date" }, { k: "published_on", l: "Published", t: "date" },
+    { k: "from_program", l: "Uses data I produced in this program", t: "check", def: true }, { k: "notes", l: "Notes (target journal, what's left…)", t: "area", full: true }] },
+  items: { title: "Entry", fields: [
+    { k: "kind", l: "Kind", t: "select", o: Object.entries(KINDS), req: true }, { k: "title", l: "Title", req: true, full: true, ph: "Talk title, award name, course taught…" },
+    { k: "org", l: "Meeting, funder, course or group" }, { k: "role", l: "Your role", ph: "Presenter, PI, TA…" },
+    { k: "status", l: "Status", t: "select", o: [["", "—"], ["planned", "Planned"], ["applied", "Applied"], ["awarded", "Awarded"], ["declined", "Not funded"], ["done", "Done"]] },
+    { k: "start_date", l: "Date (or start)", t: "date" }, { k: "end_date", l: "End date", t: "date" }, { k: "amount", l: "Amount ($)", t: "number" },
+    { k: "location", l: "Location" }, { k: "url", l: "Link" }, { k: "notes", l: "Notes", t: "area", full: true }] },
+  reviews: { title: "Review", fields: [
+    { k: "kind", l: "Kind", t: "select", o: [["annual", "Annual review"], ["first_semester", "First-semester review"], ["follow_up", "Follow-up meeting"], ["check_in", "Check-in"]], def: "annual" },
+    { k: "held_on", l: "Date held", t: "date", req: true }, { k: "result", l: "Result", t: "select", o: [["", "—"], ["pass", "Pass"], ["probationary", "Probationary pass"], ["fail", "Fail"]] },
+    { k: "report_sent_on", l: "Written evaluation sent to the Chair", t: "date" }, { k: "notes", l: "Notes (visible to them)", t: "area", full: true }] },
+  support: { title: "Lab support", fields: [
+    { k: "kind", l: "Kind", t: "select", o: [["travel", "Travel"], ["registration", "Registration"], ["stipend", "Stipend"], ["summer", "Summer support"], ["tuition", "Tuition"], ["supplies", "Supplies"], ["equipment", "Equipment"], ["publication_fee", "Publication fee"], ["other", "Other"]], def: "travel" },
+    { k: "purpose", l: "What for", req: true, full: true, ph: "Botany 2026, Portland" }, { k: "amount", l: "Amount ($)", t: "number" }, { k: "given_on", l: "Date", t: "date" },
+    { k: "source", l: "Account or grant" }, { k: "notes", l: "Notes", t: "area", full: true }] },
+  letters: { title: "Letter", fields: [
+    { k: "recipient", l: "For (program, employer, committee)", req: true, full: true }, { k: "kind", l: "Kind", t: "select", o: [["fellowship", "Fellowship"], ["grant", "Grant"], ["award", "Award"], ["scholarship", "Scholarship"], ["job", "Job"], ["postdoc", "Postdoc"], ["grad_school", "Grad school"], ["med_school", "Med or professional school"], ["internship", "Internship"], ["other", "Other"]], def: "fellowship" },
+    { k: "status", l: "Status", t: "select", o: [["requested", "Requested"], ["writing", "Writing"], ["written", "Written and sent"], ["declined", "Declined"]], def: "written", mentor: true },
+    { k: "due_on", l: "Due", t: "date" }, { k: "sent_on", l: "Sent", t: "date", mentor: true },
+    { k: "outcome", l: "Outcome", t: "select", o: [["", "—"], ["pending", "Waiting to hear"], ["awarded", "Awarded"], ["accepted", "Accepted / hired"], ["not_selected", "Not selected"], ["unknown", "Don't know"]] },
+    { k: "link", l: "Where to submit (link)", full: true }, { k: "purpose", l: "What it's for and what to stress", t: "area", full: true }, { k: "notes", l: "Notes", t: "area", full: true }] },
+};
+function fieldHTML(f, v) {
+  const id = "f-" + f.k, cls = f.full ? ' class="full"' : "";
+  if (f.t === "check") return `<div${cls} style="align-self:end"><label><input type="checkbox" id="${id}" ${v ? "checked" : ""}> ${esc(f.l)}</label></div>`;
+  let input;
+  if (f.t === "select") input = `<select id="${id}">${f.o.map(([k, l]) => `<option value="${esc(k)}" ${String(v ?? "") === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
+  else if (f.t === "area") input = `<textarea id="${id}">${esc(v ?? "")}</textarea>`;
+  else input = `<input id="${id}" type="${f.t || "text"}" ${f.step ? `step="${f.step}"` : ""} value="${esc(v ?? "")}" placeholder="${esc(f.ph || "")}">`;
+  return `<div${cls}><label for="${id}">${esc(f.l)}</label>${input}</div>`;
+}
+function editRec(k, id, defaults = {}) {
+  const spec = FIELDS[k], [table, pk] = TABLES[k], row = id ? D[k].find(r => r[pk] === id) : null;
+  const letterLocked = k === "letters" && !isMentor && row && row.status !== "requested";
+  let fields = spec.fields.filter(f => !f.mentor || isMentor);
+  if (letterLocked) fields = fields.filter(f => f.k === "outcome");
+  const vals = f => row ? row[f.k] : (defaults[f.k] ?? f.def);
+  const title = (row ? "Edit " : k === "letters" && !isMentor ? "Request a " : "Add ") + spec.title.toLowerCase();
+  const body = (k === "letters" && !isMentor && !row ? `<p class="hint" style="margin-top:0">Give Michael at least two weeks. Include what it's for and anything you'd like him to stress.</p>` : "") +
+    (letterLocked ? `<p style="margin-top:0"><b>${esc(row.recipient)}</b><br><span class="hint">Michael has written this one. You can record how it turned out.</span></p>` : "") +
+    `<div class="grid">${fields.map(f => fieldHTML(f, vals(f))).join("")}</div>`;
+  const canDel = row && (isMentor || ["courses", "papers", "items"].includes(k) || (k === "letters" && row.status === "requested"));
+  const left = canDel ? `<button class="danger left" id="m-del">Delete</button>` : "";
+  modal(title, body, async () => {
+    const v = {};
+    for (const f of fields) {
+      const e = document.getElementById("f-" + f.k);
+      let x = f.t === "check" ? e.checked : e.value.trim();
+      if (f.t !== "check") { if (x === "") x = null; else if (f.t === "number") x = Number(x); }
+      if (f.req && x == null) return mErr(`${f.l} is needed.`);
+      v[f.k] = x;
+    }
+    if (k === "courses") v.code = norm(v.code);
+    if (row) await ok(sb.from(table).update(v).eq(pk, id));
+    else await ok(sb.from(table).insert({ person_id: personId, ...v }));
+    await loadOne(k); if (k === "reviews" || k === "courses" || k === "papers") await loadOne("ms");
+    closeModal(); render(); toast("Saved");
+  }, k === "letters" && !isMentor && !row ? "Send request" : "Save", { left });
+  if (canDel) document.getElementById("m-del").onclick = async () => { if (!confirm("Delete this?")) return; await ok(sb.from(table).delete().eq(pk, id)); await loadOne(k); closeModal(); render(); };
+}
+
+// Papers ----------------------------------------------------------------------------------------------
+const PSTAT = { idea: ["", "Idea"], in_prep: ["", "In prep"], submitted: ["blue", "Submitted"], in_review: ["blue", "In review"], revision: ["warn", "Revising"], accepted: ["ok", "Accepted"], published: ["ok", "Published"], preprint: ["blue", "Preprint"] };
+const ROLE = { first: "First author", co_first: "Co-first", coauthor: "Coauthor", senior: "Senior", corresponding: "Corresponding" };
+function renderPapers(p) {
+  const order = ["published", "accepted", "revision", "in_review", "submitted", "preprint", "in_prep", "idea"];
+  const pp = mine("papers").slice().sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || (b.year || 0) - (a.year || 0));
+  const fa = firstAuthorSubmitted();
+  return head(p, "Papers", "Every paper you're on, from ideas to published. Keep the status current; it feeds your CV and Michael's letters.", `<button class="primary" onclick="editRec('papers')">Add a paper</button>`) +
+    (p.position === "phd" ? `<div class="callout ${fa ? "info" : ""}">${fa ? "✓ You have a first-author paper submitted. That meets the Ph.D. requirement for the defense." : "Ph.D. requirement: at least one first-author manuscript with data from your Ph.D. must be submitted to a peer-reviewed journal before your defense."}</div>` : "") +
+    `<div class="card"><div class="table-wrap"><table><thead><tr><th>Paper</th><th>Your role</th><th>Status</th><th>Journal</th><th class="num">Year</th></tr></thead><tbody>
+    ${pp.map(x => `<tr class="click" onclick="editRec('papers','${x.paper_id}')"><td><b>${esc(x.title)}</b>${x.authors ? `<div class="hint" style="margin:0">${esc(x.authors)}</div>` : ""}${x.doi ? `<div class="hint" style="margin:0">doi: ${esc(x.doi)}</div>` : ""}</td><td>${ROLE[x.role]}</td><td><span class="badge ${PSTAT[x.status][0]}">${PSTAT[x.status][1]}</span></td><td>${esc(x.journal || "")}</td><td class="num">${x.year || ""}</td></tr>`).join("") || `<tr><td colspan="5" class="empty">No papers yet.</td></tr>`}
+    </tbody></table></div></div>`;
+}
+
+// Activities --------------------------------------------------------------------------------------------
+const GROUPS = [["Talks and posters", ["talk", "poster"]], ["Grants, fellowships and awards", ["grant", "fellowship", "travel_award", "award"]], ["Teaching and mentoring", ["teaching", "mentoring"]], ["Service and outreach", ["service", "outreach"]], ["Training, fieldwork and skills", ["workshop", "fieldwork", "skill", "other"]]];
+function renderActivities(p) {
+  const it = mine("items");
+  return head(p, "Talks, awards & more", "Presentations, grants and awards you've won or applied for, teaching, mentoring, service and training. All of it goes on your CV.", "") +
+    GROUPS.map(([g, kinds]) => {
+      const list = it.filter(i => kinds.includes(i.kind)).sort((a, b) => (b.start_date || "").localeCompare(a.start_date || ""));
+      const total = kinds.includes("grant") ? list.filter(i => i.status === "awarded" || i.status === "done" || !i.status).reduce((s, i) => s + (+i.amount || 0), 0) : 0;
+      return `<div class="card"><div class="card-head"><h3>${g}</h3><div class="tools">${total ? `<span class="sub">${money(total)} won</span>` : ""}<button class="sm" onclick="editRec('items',null,{kind:'${kinds[0]}'})">Add</button></div></div>
+      <div class="table-wrap"><table><tbody>${list.map(i => `<tr class="click" onclick="editRec('items','${i.item_id}')"><td style="width:120px">${fmtMY(i.start_date)}</td><td><b>${esc(i.title)}</b><div class="hint" style="margin:0">${esc([KINDS[i.kind], i.org, i.role, i.location].filter(Boolean).join(" · "))}</div></td><td>${i.status ? `<span class="badge ${i.status === "awarded" || i.status === "done" ? "ok" : i.status === "declined" ? "" : "blue"}">${esc({ planned: "planned", applied: "applied", awarded: "awarded", declined: "not funded", done: "done" }[i.status])}</span>` : ""}</td><td class="num">${money(i.amount)}</td></tr>`).join("") || `<tr><td class="empty">Nothing yet.</td></tr>`}</tbody></table></div></div>`;
+    }).join("");
+}
+
+// Support & letters ---------------------------------------------------------------------------------------
+function renderSupport(p) {
+  const sp = mine("support").slice().sort((a, b) => (b.given_on || "").localeCompare(a.given_on || "")), total = sp.reduce((s, x) => s + (+x.amount || 0), 0);
+  const ls = mine("letters").slice().sort((a, b) => (b.sent_on || b.due_on || b.created_at || "").localeCompare(a.sent_on || a.due_on || a.created_at || ""));
+  const LST = { requested: ["warn", "requested"], writing: ["blue", "writing"], written: ["ok", "sent"], declined: ["", "declined"] };
+  const OUT = { pending: "waiting to hear", awarded: "awarded", accepted: "accepted / hired", not_selected: "not selected", unknown: "unknown" };
+  return head(p, "Support & letters", "Money the lab has put toward you, and the letters Michael has written for you.", `<button class="primary" onclick="editRec('letters')">${isMentor ? "Log a letter" : "Request a letter"}</button>`) +
+    `<div class="card"><div class="card-head"><h3>Letters from Michael</h3><span class="sub">${ls.filter(l => l.status === "written").length} sent</span></div><div class="table-wrap"><table><thead><tr><th>For</th><th>Kind</th><th>Status</th><th>Due</th><th>Sent</th><th>Outcome</th></tr></thead><tbody>
+    ${ls.map(l => `<tr class="click" onclick="editRec('letters','${l.letter_id}')"><td><b>${esc(l.recipient)}</b>${l.purpose ? `<div class="hint" style="margin:0">${esc(l.purpose)}</div>` : ""}</td><td>${esc(FIELDS.letters.fields[1].o.find(o => o[0] === l.kind)?.[1] || "")}</td><td><span class="badge ${LST[l.status][0]}">${LST[l.status][1]}</span></td><td>${fmtD(l.due_on)}</td><td>${fmtD(l.sent_on)}</td><td>${esc(OUT[l.outcome] || "")}</td></tr>`).join("") || `<tr><td colspan="6" class="empty">No letters yet.</td></tr>`}
+    </tbody></table></div></div>
+    <div class="card"><div class="card-head"><h3>Lab support</h3><div class="tools"><span class="sub">${money(total) || "$0"} total</span>${isMentor ? `<button class="sm" onclick="editRec('support')">Add</button>` : ""}</div></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>What for</th><th>Kind</th><th>From</th><th class="num">Amount</th></tr></thead><tbody>
+    ${sp.map(x => `<tr class="${isMentor ? "click" : ""}" ${isMentor ? `onclick="editRec('support','${x.support_id}')"` : ""}><td>${fmtD(x.given_on)}</td><td>${esc(x.purpose)}${x.notes ? `<div class="hint" style="margin:0">${esc(x.notes)}</div>` : ""}</td><td>${esc(FIELDS.support.fields[0].o.find(o => o[0] === x.kind)?.[1] || "")}</td><td>${esc(x.source || "")}</td><td class="num">${money(x.amount)}</td></tr>`).join("") || `<tr><td colspan="5" class="empty">Nothing recorded yet.</td></tr>`}
+    </tbody></table></div></div>`;
+}
+
+// Updates ------------------------------------------------------------------------------------------------
+function updateHTML(u) {
+  return `<div class="update"><h4>${fmtD(u.created_at)}</h4>
+    ${u.done ? `<div class="sec"><b>Done:</b> ${esc(u.done)}</div>` : ""}${u.next ? `<div class="sec"><b>Next:</b> ${esc(u.next)}</div>` : ""}${u.blockers ? `<div class="sec"><b>Stuck on / need:</b> ${esc(u.blockers)}</div>` : ""}
+    ${u.mentor_reply ? `<div class="reply"><b>Michael:</b> ${esc(u.mentor_reply)}</div>` : ""}
+    <div class="no-print" style="margin-top:6px">${isMentor ? `<button class="sm" onclick="replyUpdate('${u.update_id}')">${u.mentor_reply ? "Edit reply" : "Reply"}</button>` : `<button class="sm" onclick="editUpdate('${u.update_id}')">Edit</button>`}</div></div>`;
+}
+function renderUpdates(p) {
+  const us = mine("updates").slice().sort((a, b) => a.created_at < b.created_at ? 1 : -1);
+  return head(p, "Updates", "A quick note every few weeks: what got done, what's next, and where you're stuck. Michael can reply here.", `<button class="primary" onclick="editUpdate()">Post an update</button>`) +
+    (us.map(updateHTML).join("") || `<div class="card"><div class="empty">No updates yet.</div></div>`);
+}
+function editUpdate(id) {
+  const u = id ? D.updates.find(x => x.update_id === id) : {};
+  modal(id ? "Edit update" : "Post an update", `<div class="field"><label>What I got done</label><textarea id="f-done">${esc(u.done || "")}</textarea></div><div class="field"><label>What's next</label><textarea id="f-next">${esc(u.next || "")}</textarea></div><div class="field"><label>Where I'm stuck or what I need</label><textarea id="f-blk">${esc(u.blockers || "")}</textarea></div>`, async () => {
+    const v = { done: val("f-done"), next: val("f-next"), blockers: val("f-blk") }; if (!v.done && !v.next && !v.blockers) return mErr("Write something first.");
+    if (id) await ok(sb.from("pm_updates").update(v).eq("update_id", id)); else await ok(sb.from("pm_updates").insert({ person_id: personId, ...v }));
+    await loadOne("updates"); closeModal(); render(); toast("Posted");
+  }, id ? "Save" : "Post", { left: id ? `<button class="danger left" onclick="delUpdate('${id}')">Delete</button>` : "" });
+}
+async function delUpdate(id) { if (!confirm("Delete this update?")) return; await ok(sb.from("pm_updates").delete().eq("update_id", id)); await loadOne("updates"); closeModal(); render(); }
+function replyUpdate(id) {
+  const u = D.updates.find(x => x.update_id === id);
+  modal("Reply", `<div class="field"><label>Your reply (they'll see it)</label><textarea id="f-r" style="min-height:120px">${esc(u.mentor_reply || "")}</textarea></div>`, async () => {
+    await ok(sb.from("pm_updates").update({ mentor_reply: val("f-r"), replied_at: new Date().toISOString() }).eq("update_id", id)); await loadOne("updates"); closeModal(); render(); toast("Saved");
+  });
+}
+
+// Profile -------------------------------------------------------------------------------------------------
+function renderProfile(p) {
+  const com = Array.isArray(p.committee) ? p.committee : [];
+  const row = (k, l) => `<tr><td style="width:220px;color:var(--muted)">${l}</td><td>${esc(p[k] ?? "") || "—"}</td></tr>`;
+  return head(p, "Profile", "The basics. Dates here drive your deadlines, so keep them right.", `<button class="primary" onclick="editPerson('${p.person_id}')">Edit profile</button>`) +
+    `<div class="two"><div class="card"><div class="card-head"><h3>Program</h3></div><div class="table-wrap"><table><tbody>
+      <tr><td style="width:220px;color:var(--muted)">Position</td><td>${esc(POS[p.position])}</td></tr>
+      <tr><td style="color:var(--muted)">Degree program</td><td>${esc(p.degree_program || "") || "—"}</td></tr>
+      <tr><td style="color:var(--muted)">Entered the program</td><td>${esc(termName(p.program_term, p.program_year)) || "—"}</td></tr>
+      ${p.position === "phd" ? `<tr><td style="color:var(--muted)">Entered with</td><td>${p.entered_with === "masters" ? "A master's degree" : p.entered_with === "bachelors" ? "A bachelor's degree" : "—"}</td></tr>` : ""}
+      ${p.position === "ms_plan2" ? `<tr><td style="color:var(--muted)">Capstone option</td><td>${esc({ A: "A: research report", B: "B: research practicum", C: "C: literature survey" }[p.capstone_option] || "—")}</td></tr>` : ""}
+      <tr><td style="color:var(--muted)">Joined the McKain lab</td><td>${fmtD(p.lab_start) || "—"}</td></tr>
+      <tr><td style="color:var(--muted)">Expected ${isGrad(p) || p.position === "undergrad" ? "graduation" : "end"}</td><td>${fmtD(p.expected_grad) || (gradDate(p) ? fmtD(gradDate(p)) + " <span class='hint'>(default)</span>" : "—")}</td></tr>
+      ${isGrad(p) ? `<tr><td style="color:var(--muted)">Expected defense</td><td>${fmtD(p.expected_defense) || "—"}</td></tr>` : ""}
+      ${row("funding", "Current support")}${row("extension_note", "Approved extensions")}${row("prior_degrees", "Earlier degrees")}
+    </tbody></table></div></div>
+    <div class="card"><div class="card-head"><h3>Research and contact</h3></div><div class="table-wrap"><table><tbody>
+      ${row("research_title", "Project")}${row("research_summary", "Summary")}${row("career_goals", "Career goals")}${row("email", "Email")}${row("orcid", "ORCID")}${row("website", "Website")}
+    </tbody></table></div></div></div>
+    ${isGrad(p) ? `<div class="card"><div class="card-head"><h3>Committee</h3><button class="sm" onclick="editCommittee()">Edit</button></div><div class="table-wrap"><table><thead><tr><th>Name</th><th>Department</th><th>Institution</th><th>Role</th></tr></thead><tbody>
+      ${com.map(c => `<tr><td>${esc(c.name)}</td><td>${esc(c.dept || "")}</td><td>${esc(c.institution || "")}</td><td>${esc({ chair: "Chair (advisor)", member: "Member", outside: "Outside the department", external: "External (other institution)" }[c.role] || "")}</td></tr>`).join("") || `<tr><td colspan="4" class="empty">No committee entered yet.</td></tr>`}
+      </tbody></table></div><div class="card-body" style="padding-top:6px">${committeeCheck(p, com)}</div></div>` : ""}`;
+}
+function committeeCheck(p, com) {
+  if (!com.length) return "";
+  const out = com.filter(c => c.role === "outside" || c.role === "external").length, n = com.length, msgs = [];
+  if (p.position === "phd") { if (n < 5) msgs.push(`A Ph.D. committee needs at least 5 members; ${n} listed.`); if (out > 2) msgs.push("No more than 2 members can be from outside the department."); if (currentSemNo(p) > 5 && out < 1) msgs.push("After candidacy, the Dissertation Committee needs at least one member from outside the department."); }
+  else if (isMS(p)) { if (n < 3) msgs.push(`An M.S. committee needs at least 3 members; ${n} listed.`); if (p.position === "ms_plan1" && out !== 1) msgs.push("A Plan I committee needs exactly one member from outside the department."); }
+  return msgs.length ? msgs.map(m => `<div class="callout">${esc(m)}</div>`).join("") : `<p class="hint">✓ Committee size and makeup meet the toolkit's rules.</p>`;
+}
+function editCommittee() {
+  const p = P(); let com = (Array.isArray(p.committee) ? p.committee : []).map(c => ({ ...c }));
+  const draw = () => document.getElementById("com-rows").innerHTML = com.map((c, i) => `<div class="com-row"><input data-i="${i}" data-k="name" value="${esc(c.name || "")}" placeholder="Name"><input data-i="${i}" data-k="dept" value="${esc(c.dept || "")}" placeholder="Department"><input data-i="${i}" data-k="institution" value="${esc(c.institution || "")}" placeholder="Institution"><select data-i="${i}" data-k="role">${[["member", "Member"], ["chair", "Chair (advisor)"], ["outside", "Outside dept"], ["external", "External"]].map(([k, l]) => `<option value="${k}" ${c.role === k ? "selected" : ""}>${l}</option>`).join("")}</select><button class="sm" data-del="${i}">×</button></div>`).join("");
+  modal("Committee", `<div id="com-rows"></div><button class="sm" id="com-add">Add a member</button>`, async () => {
+    const clean = com.filter(c => (c.name || "").trim()).map(c => ({ name: c.name.trim(), dept: (c.dept || "").trim(), institution: (c.institution || "").trim(), role: c.role || "member" }));
+    await ok(sb.from("pm_people").update({ committee: clean }).eq("person_id", p.person_id)); await loadOne("people"); closeModal(); render(); toast("Saved");
+  }, "Save", { wide: true });
+  if (!com.length) com.push({ name: "Michael McKain", dept: "Biological Sciences", institution: "University of Alabama", role: "chair" });
+  draw();
+  const host = document.getElementById("com-rows");
+  host.oninput = e => { const t = e.target; if (t.dataset.k) com[+t.dataset.i][t.dataset.k] = t.value; };
+  host.onclick = e => { if (e.target.dataset.del != null) { com.splice(+e.target.dataset.del, 1); draw(); } };
+  document.getElementById("com-add").onclick = () => { com.push({ role: "member" }); draw(); };
+}
+function editPerson(id) {
+  const p = id ? D.people.find(x => x.person_id === id) : { position: "phd", status: "active", program_term: "fall", program_year: yearNow };
+  const linked = new Set(D.people.filter(x => x.user_id && x.person_id !== id).map(x => x.user_id));
+  const users = D.users.filter(u => !linked.has(u.user_id)).sort((a, b) => a.name.localeCompare(b.name));
+  const sel = (idv, opts, v) => `<select id="${idv}">${opts.map(([k, l]) => `<option value="${k}" ${String(v ?? "") === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
+  const mentorOnly = isMentor ? `
+    <div><label>Name</label><input id="f-name" value="${esc(p.name || "")}"></div>
+    <div><label>Muninn sign-in</label>${sel("f-user", [["", "— not linked —"], ...users.map(u => [u.user_id, u.name + (u.email ? " (" + u.email + ")" : "")])], p.user_id)}</div>
+    <div><label>Position</label>${sel("f-position", Object.entries(POS), p.position)}</div>
+    <div><label>Status</label>${sel("f-status", [["active", "Active"], ["graduated", "Graduated"], ["left", "Left the lab"], ["alumni", "Alumni"]], p.status)}</div>` : "";
+  const body = `<div class="grid">${mentorOnly}
+    <div><label>Degree program</label><input id="f-degree_program" value="${esc(p.degree_program || "")}" placeholder="Ph.D. Biological Sciences"></div>
+    <div><label>Entered the program: semester</label>${sel("f-program_term", [["", "—"], ["fall", "Fall"], ["spring", "Spring"], ["summer", "Summer"]], p.program_term)}</div>
+    <div><label>Year</label><input id="f-program_year" type="number" value="${p.program_year ?? ""}"></div>
+    <div><label>Joined the McKain lab</label><input id="f-lab_start" type="date" value="${p.lab_start || ""}"></div>
+    <div><label>Ph.D.: entered with</label>${sel("f-entered_with", [["", "—"], ["bachelors", "A bachelor's"], ["masters", "A master's"]], p.entered_with)}</div>
+    <div><label>Plan II capstone option</label>${sel("f-capstone_option", [["", "—"], ["A", "A: research report"], ["B", "B: research practicum"], ["C", "C: literature survey"]], p.capstone_option)}</div>
+    <div><label>Expected graduation / end</label><input id="f-expected_grad" type="date" value="${p.expected_grad || ""}"></div>
+    <div><label>Expected defense</label><input id="f-expected_defense" type="date" value="${p.expected_defense || ""}"></div>
+    <div><label>End date (postdocs, staff)</label><input id="f-end_date" type="date" value="${p.end_date || ""}"></div>
+    <div><label>Current support</label><input id="f-funding" value="${esc(p.funding || "")}" placeholder="GTA, GRA on NSF…, fellowship"></div>
+    <div class="full"><label>Approved extensions</label><input id="f-extension_note" value="${esc(p.extension_note || "")}"></div>
+    <div class="full"><label>Earlier degrees (one per line: degree, school, year)</label><textarea id="f-prior_degrees">${esc(p.prior_degrees || "")}</textarea></div>
+    <div class="full"><label>Project title</label><input id="f-research_title" value="${esc(p.research_title || "")}"></div>
+    <div class="full"><label>Research summary</label><textarea id="f-research_summary">${esc(p.research_summary || "")}</textarea></div>
+    <div class="full"><label>Career goals</label><textarea id="f-career_goals">${esc(p.career_goals || "")}</textarea></div>
+    <div><label>Email</label><input id="f-email" value="${esc(p.email || "")}"></div><div><label>ORCID</label><input id="f-orcid" value="${esc(p.orcid || "")}"></div><div><label>Website</label><input id="f-website" value="${esc(p.website || "")}"></div>
+  </div>`;
+  const left = id && isMentor ? `<button class="danger left" onclick="delPerson('${id}')">Delete</button>` : "";
+  modal(id ? "Edit profile" : "Add a person", body, async () => {
+    const keys = ["degree_program", "program_term", "program_year", "lab_start", "entered_with", "capstone_option", "expected_grad", "expected_defense", "end_date", "funding", "extension_note", "prior_degrees", "research_title", "research_summary", "career_goals", "email", "orcid", "website"];
+    const v = {}; keys.forEach(k => v[k] = val("f-" + k)); if (v.program_year) v.program_year = +v.program_year;
+    if (isMentor) { v.name = val("f-name"); v.user_id = val("f-user"); v.position = val("f-position"); v.status = val("f-status"); if (!v.name) return mErr("Enter a name."); }
+    if (id) await ok(sb.from("pm_people").update(v).eq("person_id", id));
+    else { const r = await ok(sb.from("pm_people").insert(v).select().single()); personId = r.data.person_id; view = "person"; tab = "overview"; }
+    await loadOne("people"); closeModal(); render(); toast("Saved");
+  }, "Save", { left, wide: true });
+}
+async function delPerson(id) {
+  if (!confirm(`Delete ${nameOf(id)}'s page and everything on it (courses, papers, letters, notes)? This can't be undone. To keep the record, set their status to Graduated or Left instead.`)) return;
+  await ok(sb.from("pm_people").delete().eq("person_id", id)); closeModal(); await loadAll(); goEveryone();
+}
+
+// CV and letter brief ---------------------------------------------------------------------------------------
+function cvData(p) {
+  const it = mine("items"), pp = mine("papers");
+  const by = kinds => it.filter(i => kinds.includes(i.kind) && i.status !== "declined" && i.status !== "applied" && i.status !== "planned").sort((a, b) => (b.start_date || "").localeCompare(a.start_date || ""));
+  const order = ["published", "accepted", "preprint", "revision", "in_review", "submitted", "in_prep"];
+  const papers = pp.filter(x => x.status !== "idea").sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || (b.year || 0) - (a.year || 0));
+  return { papers, talks: by(["talk", "poster"]), grants: by(["grant", "fellowship", "travel_award"]), awards: by(["award"]), teaching: by(["teaching"]), mentoring: by(["mentoring"]), service: by(["service", "outreach"]), training: by(["workshop", "fieldwork"]), skills: by(["skill"]) };
+}
+const when = i => { const a = fmtMY(i.start_date), b = fmtMY(i.end_date); return a && b && a !== b ? `${a}–${b}` : a || ""; };
+function cite(x) { const st = { in_prep: "In preparation", submitted: "Submitted", in_review: "In review", revision: "In revision", accepted: "Accepted", preprint: "Preprint" }[x.status]; return `${x.authors ? x.authors + ". " : ""}${x.year && x.status === "published" ? "(" + x.year + ") " : ""}${x.title}.${x.journal ? " " + x.journal + "." : ""}${st ? " " + st + "." : ""}${x.doi ? " doi:" + x.doi : ""}`; }
+function renderCV(p) {
+  const c = cvData(p);
+  const sec = (title, list, fn) => list.length ? `<h2>${title}</h2>${list.map(fn).join("")}` : "";
+  const itemRow = i => `<div class="row"><div class="when">${esc(when(i))}</div><div>${esc(i.title)}${i.org ? ", " + esc(i.org) : ""}${i.role ? " (" + esc(i.role) + ")" : ""}${i.location ? ". " + esc(i.location) : ""}${i.amount ? ". " + money(i.amount) : ""}</div></div>`;
+  const edu = [isGrad(p) ? `<div class="row"><div class="when">${esc(p.program_year || "")}–${gradDate(p) ? "expected " + gradDate(p).getFullYear() : "present"}</div><div>${esc(p.degree_program || POS[p.position].replace(" student", ""))}, University of Alabama. Advisor: Michael R. McKain.${p.research_title ? " " + esc(p.research_title) + "." : ""}</div></div>` : "",
+    ...(p.prior_degrees || "").split("\n").filter(Boolean).map(l => `<div class="row"><div class="when"></div><div>${esc(l)}</div></div>`)].join("");
+  const cvHTML = `<div class="cv" id="cv"><h1>${esc(p.name)}</h1><div class="contact">${esc([p.email, p.orcid && "ORCID " + p.orcid, p.website].filter(Boolean).join(" · ")) || "Department of Biological Sciences, University of Alabama"}</div>
+    ${edu ? `<h2>Education</h2>${edu}` : ""}
+    ${p.research_summary ? `<h2>Research</h2><p>${esc(p.research_summary)}</p>` : ""}
+    ${sec("Publications", c.papers, x => `<p>${esc(cite(x))}</p>`)}
+    ${sec("Grants and fellowships", c.grants, itemRow)}${sec("Awards and honors", c.awards, itemRow)}
+    ${sec("Presentations", c.talks, i => `<div class="row"><div class="when">${esc(when(i))}</div><div>${esc(i.title)}. ${esc(i.org || "")}${i.location ? ", " + esc(i.location) : ""} (${i.kind === "poster" ? "poster" : "talk"}).</div></div>`)}
+    ${sec("Teaching", c.teaching, itemRow)}${sec("Mentoring", c.mentoring, itemRow)}${sec("Service and outreach", c.service, itemRow)}
+    ${sec("Training and fieldwork", c.training, itemRow)}${c.skills.length ? `<h2>Skills</h2><p>${c.skills.map(s => esc(s.title)).join("; ")}</p>` : ""}</div>`;
+  const toggle = isMentor ? `<button class="${cvMode === "cv" ? "primary" : ""}" onclick="cvMode='cv';render()">CV</button><button class="${cvMode === "brief" ? "primary" : ""}" onclick="cvMode='brief';render()">Letter brief</button>` : "";
+  if (isMentor && cvMode === "brief") return head(p, "Letter brief", "Everything you need for a letter, in one block. Copy it into your draft.", toggle + `<button onclick="copyText(document.getElementById('brief').innerText)">Copy</button>`) + `<div class="card private"><div class="card-head"><h3>Letter brief</h3></div><div class="card-body"><div class="brief" id="brief">${esc(briefText(p))}</div></div></div>`;
+  return head(p, "CV", "Built from everything on this page. Print it or save it as a PDF, or copy the text into your own CV.", toggle + `<button onclick="copyText(document.getElementById('cv').innerText)">Copy text</button><button class="primary" onclick="window.print()">Print / save PDF</button>`) + cvHTML;
+}
+function briefText(p) {
+  const c = cvData(p), st = steps(p), done = st.filter(s => s.done && !s.optional), revs = mine("reviews").sort((a, b) => a.held_on < b.held_on ? -1 : 1), g = gpa(mine("courses"));
+  const L = [];
+  L.push(`${p.name}: ${POS[p.position]}${p.degree_program ? " (" + p.degree_program + ")" : ""}.`);
+  L.push(`In the McKain lab since ${fmtD(p.lab_start) || "?"}${p.program_term ? `; entered the UA program ${termName(p.program_term, p.program_year)}` : ""}${isGrad(p) && currentSemNo(p) ? `; now in semester ${currentSemNo(p)}` : ""}.`);
+  if (gradDate(p)) L.push(`Expected ${isGrad(p) ? "graduation" : "end"}: ${fmtMY(gradDate(p))}.`);
+  if (p.research_title) L.push(`Project: ${p.research_title}.`);
+  if (p.research_summary) L.push(`Summary: ${p.research_summary}`);
+  if (p.career_goals) L.push(`Career goals: ${p.career_goals}`);
+  L.push("");
+  if (isGrad(p)) { L.push(`Milestones done (${progressPct(st)}%): ${done.map(s => `${s.title} (${fmtMY(s.done)})`).join("; ") || "none yet"}.`); if (g != null) L.push(`GPA: ${g.toFixed(2)}.`); }
+  if (revs.length) L.push(`Reviews: ${revs.map(r => `${fmtMY(r.held_on)} ${r.result ? { pass: "pass", probationary: "probationary pass", fail: "fail" }[r.result] : ""}`.trim()).join("; ")}.`);
+  const fa = c.papers.filter(x => x.role === "first" || x.role === "co_first");
+  L.push(`Papers: ${c.papers.length} (${c.papers.filter(x => x.status === "published" || x.status === "accepted").length} published or accepted; ${fa.length} first-author).`);
+  c.papers.forEach(x => L.push(`  • ${cite(x)} [${ROLE[x.role]}]`));
+  if (c.talks.length) { L.push(`Presentations: ${c.talks.length}.`); c.talks.forEach(i => L.push(`  • ${when(i)}: ${i.title}, ${i.org || ""} (${i.kind})`)); }
+  const won = [...c.grants, ...c.awards]; if (won.length) { L.push(`Grants, fellowships and awards: ${won.length}, ${money(won.reduce((s, i) => s + (+i.amount || 0), 0)) || "$0"} total.`); won.forEach(i => L.push(`  • ${when(i)}: ${i.title}${i.org ? ", " + i.org : ""}${i.amount ? ", " + money(i.amount) : ""}`)); }
+  const tried = mine("items").filter(i => i.status === "applied" || i.status === "declined"); if (tried.length) L.push(`Also applied for: ${tried.map(i => i.title).join("; ")}.`);
+  if (c.teaching.length) L.push(`Teaching: ${c.teaching.map(i => `${i.title}${i.role ? " (" + i.role + ")" : ""}, ${when(i)}`).join("; ")}.`);
+  if (c.mentoring.length) L.push(`Mentoring: ${c.mentoring.map(i => i.title).join("; ")}.`);
+  if (c.service.length) L.push(`Service and outreach: ${c.service.map(i => i.title).join("; ")}.`);
+  if (c.training.length) L.push(`Training and fieldwork: ${c.training.map(i => i.title).join("; ")}.`);
+  if (c.skills.length) L.push(`Skills: ${c.skills.map(i => i.title).join("; ")}.`);
+  const sup = mine("support"); if (sup.length) L.push(`Lab support: ${money(sup.reduce((s, x) => s + (+x.amount || 0), 0))} (${sup.map(x => x.purpose).join("; ")}).`);
+  const lets = mine("letters").filter(l => l.status === "written"); if (lets.length) L.push(`Letters already written: ${lets.map(l => `${l.recipient} (${fmtMY(l.sent_on)}${l.outcome && l.outcome !== "unknown" ? ", " + l.outcome.replace("_", " ") : ""})`).join("; ")}.`);
+  const notes = D.notes.filter(n => n.person_id === p.person_id); if (notes.length) { L.push(""); L.push("Your private notes:"); notes.sort((a, b) => a.created_at < b.created_at ? -1 : 1).forEach(n => L.push(`  • ${fmtD(n.created_at)}: ${n.body}`)); }
+  return L.join("\n");
+}
+
+// Private notes --------------------------------------------------------------------------------------------
+function renderNotes(p) {
+  const ns = D.notes.filter(n => n.person_id === p.person_id).sort((a, b) => a.created_at < b.created_at ? 1 : -1);
+  return head(p, "My notes", `Only you can see these. ${esc(p.name)} never sees this tab.`, `<button class="primary" onclick="editNote()">Add a note</button>`) +
+    `<div class="card private"><div class="card-head"><h3>Notes on ${esc(p.name)}</h3></div><div class="card-body">${ns.map(n => `<div class="update"><h4>${fmtD(n.created_at)}</h4><div class="sec">${esc(n.body)}</div><button class="sm" onclick="editNote('${n.note_id}')">Edit</button></div>`).join("") || `<p class="hint">No notes yet. Good for things like conversations you've had, concerns, or what to say in a letter.</p>`}</div></div>`;
+}
+function editNote(id) {
+  const n = id ? D.notes.find(x => x.note_id === id) : {};
+  modal(id ? "Edit note" : "Add a note", `<div class="field"><label>Note (private to you)</label><textarea id="f-b" style="min-height:140px">${esc(n.body || "")}</textarea></div>`, async () => {
+    const b = val("f-b"); if (!b) return mErr("Write something first.");
+    if (id) await ok(sb.from("pm_private_notes").update({ body: b }).eq("note_id", id)); else await ok(sb.from("pm_private_notes").insert({ person_id: personId, body: b }));
+    await loadOne("notes"); closeModal(); render(); toast("Saved");
+  }, "Save", { left: id ? `<button class="danger left" onclick="delNote('${id}')">Delete</button>` : "" });
+}
+async function delNote(id) { if (!confirm("Delete this note?")) return; await ok(sb.from("pm_private_notes").delete().eq("note_id", id)); await loadOne("notes"); closeModal(); render(); }
+
+// ── Start ───────────────────────────────────────────────────────────────────────────────────────────
+document.getElementById("login-btn").onclick = doLogin;
+document.getElementById("code-btn").onclick = verifyCode;
+document.getElementById("pw-toggle").onclick = togglePassword;
+document.getElementById("email").onkeydown = e => { if (e.key === "Enter") doLogin(); };
+document.getElementById("otp-code").onkeydown = e => { if (e.key === "Enter") verifyCode(); };
+document.getElementById("password").onkeydown = e => { if (e.key === "Enter") doLogin(); };
+initAuth();
+</script>
+</body>
+</html>
