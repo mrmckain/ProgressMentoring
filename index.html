@@ -214,7 +214,7 @@ const SUPABASE_URL = "https://mzawzneyfuxlznukftua.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_oRMONDQM9onsQCZCZ9EKwQ_JDGuOlKB";
 
 let sb = null, currentUser = null, myName = "", isMentor = false;
-const D = { people: [], ms: [], courses: [], papers: [], items: [], updates: [], reviews: [], support: [], letters: [], notes: [], users: [], opps: [], memberships: [], todos: [] };
+const D = { people: [], ms: [], courses: [], papers: [], items: [], updates: [], reviews: [], support: [], letters: [], notes: [], users: [], opps: [], memberships: [], todos: [], committees: [], cmeetings: [] };
 let view = "everyone", personId = null, tab = "overview", cvMode = "cv";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────────────────────────
@@ -379,10 +379,10 @@ async function doLogout() { await sb.auth.signOut(); location.reload(); }
 // ── Data ──────────────────────────────────────────────────────────────────────────────────────────
 const TABLES = { people: ["pm_people", "person_id"], ms: ["pm_milestones", "milestone_id"], courses: ["pm_courses", "course_id"], papers: ["pm_papers", "paper_id"],
   items: ["pm_items", "item_id"], updates: ["pm_updates", "update_id"], reviews: ["pm_reviews", "review_id"], support: ["pm_support", "support_id"],
-  letters: ["pm_letters", "letter_id"], notes: ["pm_private_notes", "note_id"], memberships: ["pm_memberships", "membership_id"], todos: ["pm_todos", "todo_id"] };
+  letters: ["pm_letters", "letter_id"], notes: ["pm_private_notes", "note_id"], memberships: ["pm_memberships", "membership_id"], todos: ["pm_todos", "todo_id"], committees: ["pm_committees", "committee_id"], cmeetings: ["pm_committee_meetings", "meeting_id"] };
 async function loadOne(k) { const { data, error } = await sb.from(TABLES[k][0]).select("*"); if (error) { toast("Could not load " + TABLES[k][0] + ": " + error.message, true); return; } D[k] = data || []; }
 async function loadAll() {
-  const ks = Object.keys(TABLES).filter(k => !["notes", "todos"].includes(k) || isMentor);
+  const ks = Object.keys(TABLES).filter(k => !["notes", "todos", "committees", "cmeetings"].includes(k) || isMentor);
   await Promise.all(ks.map(loadOne));
   if (isMentor) { const { data } = await sb.from("users").select("user_id, name, email, role"); D.users = data || []; }
   await loadOpps();
@@ -673,8 +673,10 @@ function upcomingMeetings(p) {
 }
 function meetingsAll() {
   const l = D.reviews.filter(r => pDate(r.held_on) >= TODAY && daysTo(r.held_on) <= 45).sort((a, b) => a.held_on < b.held_on ? -1 : 1);
-  if (!l.length) return "";
-  return `<div class="card"><div class="card-head"><h3>Committee meetings coming up</h3></div><div class="table-wrap"><table><tbody>${l.map(r => { const d = daysTo(r.held_on); return `<tr class="click" onclick="openPerson('${r.person_id}');setTab('milestones')"><td style="width:170px"><span class="badge ${d <= 7 ? "warn" : "blue"}">${fmtD(r.held_on)} · ${d === 0 ? "today" : d === 1 ? "tomorrow" : d + " days"}</span></td><td><b>${esc(nameOf(r.person_id))}</b>: ${esc(REVKIND[r.kind])}${r.notes ? `<div class="hint" style="margin:0">${esc(r.notes)}</div>` : ""}</td></tr>`; }).join("")}</tbody></table></div></div>`;
+  const ext = D.cmeetings.filter(m => pDate(m.held_on) >= TODAY && daysTo(m.held_on) <= 45).map(m => ({ m, c: D.committees.find(x => x.committee_id === m.committee_id) })).filter(x => x.c);
+  if (!l.length && !ext.length) return "";
+  const extRows = ext.map(({ m, c }) => ({ held_on: m.held_on, html: `<tr class="click" onclick="editCMeeting('${m.meeting_id}')"><td style="width:170px"><span class="badge ${daysTo(m.held_on) <= 7 ? "warn" : "blue"}">${fmtD(m.held_on)} · ${daysTo(m.held_on) === 0 ? "today" : daysTo(m.held_on) === 1 ? "tomorrow" : daysTo(m.held_on) + " days"}</span></td><td><b>${esc(c.student_name)}</b>: ${esc(CM_KIND[m.kind])} <span class="badge">your committee, ${esc(COMROLE[c.role].toLowerCase())}</span>${m.time_text || m.location ? `<div class="hint" style="margin:0">${esc([m.time_text, m.location].filter(Boolean).join(", "))}</div>` : ""}</td></tr>` }));
+  return `<div class="card"><div class="card-head"><h3>Committee meetings coming up</h3></div><div class="table-wrap"><table><tbody>${[...l.map(r => { const d = daysTo(r.held_on); return { held_on: r.held_on, html: `<tr class="click" onclick="openPerson('${r.person_id}');setTab('milestones')"><td style="width:170px"><span class="badge ${d <= 7 ? "warn" : "blue"}">${fmtD(r.held_on)} · ${d === 0 ? "today" : d === 1 ? "tomorrow" : d + " days"}</span></td><td><b>${esc(nameOf(r.person_id))}</b>: ${esc(REVKIND[r.kind])}${r.notes ? `<div class="hint" style="margin:0">${esc(r.notes)}</div>` : ""}</td></tr>` }; }), ...extRows].sort((a, b) => a.held_on < b.held_on ? -1 : 1).map(x => x.html).join("")}</tbody></table></div></div>`;
 }
 
 // Overview -------------------------------------------------------------------------------------------
@@ -1333,6 +1335,7 @@ function myTodo() {
   D.letters.filter(l => l.status === "requested" || l.status === "writing").forEach(l => out.push({ due: pDate(l.due_on), kind: "Letter", what: `${l.recipient}${l.focus ? " · about " + FOCUS[l.focus].toLowerCase() : ""}`, who: whoOf(l), hint: l.how, act: `editLetterAny('${l.letter_id}')` }));
   D.todos.filter(t => !t.done_on).forEach(t => out.push({ due: pDate(t.due_on), kind: "To do", what: t.title, who: whoOf(t), hint: t.notes, act: `editTodo('${t.todo_id}')`, done: `doneTodo('${t.todo_id}')` }));
   D.reviews.filter(r => pDate(r.held_on) >= TODAY && daysTo(r.held_on) <= 45).forEach(r => out.push({ due: pDate(r.held_on), kind: "Meeting", what: REVKIND[r.kind] + (r.notes ? " · " + r.notes : ""), who: nameOf(r.person_id), act: `openPerson('${r.person_id}');setTab('milestones')` }));
+  D.cmeetings.filter(m => pDate(m.held_on) >= TODAY && daysTo(m.held_on) <= 45).forEach(m => { const c = D.committees.find(x => x.committee_id === m.committee_id); if (c) out.push({ due: pDate(m.held_on), kind: "Meeting", what: `${CM_KIND[m.kind]} (${COMROLE[c.role].toLowerCase()})${m.time_text ? " · " + m.time_text : ""}${m.location ? " · " + m.location : ""}`, who: c.student_name, act: `editCMeeting('${m.meeting_id}')` }); });
   D.reviews.filter(r => ["annual", "first_semester"].includes(r.kind) && pDate(r.held_on) <= TODAY && !r.report_sent_on && daysTo(r.held_on) > -400).forEach(r => out.push({ due: evalDue(r), kind: "Evaluation", what: `Written evaluation to the Chair (meeting ${fmtD(r.held_on)})${r.result ? "" : "; record the result too"}`, who: nameOf(r.person_id), act: `openPerson('${r.person_id}');setTab('milestones')` }));
   const sign = {}; D.ms.filter(m => m.done_on && !m.verified_on && !m.not_needed).forEach(m => sign[m.person_id] = (sign[m.person_id] || 0) + 1);
   Object.entries(sign).forEach(([pid, n]) => out.push({ due: null, kind: "Sign off", what: `${n} milestone${n > 1 ? "s" : ""} marked done, waiting for your sign-off`, who: nameOf(pid), act: `openPerson('${pid}');setTab('milestones')` }));
@@ -1351,10 +1354,12 @@ function renderMyList() {
     <div class="tiles"><div class="tile"><div class="k">To do</div><div class="v">${todo.length}</div><div class="s">${todo.filter(t => t.due && daysTo(t.due) <= 7).length} in the next week</div></div>
       <div class="tile"><div class="k">Letters in ${yr}</div><div class="v">${thisYear.length}</div><div class="s">for ${people.size} ${people.size === 1 ? "person" : "people"}</div></div>
       ${(() => { const sub = submitted(D.items).filter(i => (i.start_date || "").startsWith(yr)); return `<div class="tile"><div class="k">Applications in ${yr}</div><div class="v">${sub.length}</div><div class="s">by ${new Set(sub.map(i => i.person_id)).size} lab members · ${sub.filter(i => i.status === "awarded").length} funded</div></div>`; })()}
+      ${(() => { const all = allMyCommittees().filter(c => c.status === "active"); return `<div class="tile"><div class="k">Committees</div><div class="v">${all.length}</div><div class="s">${all.filter(c => c.role === "chair" || c.role === "co_chair").length} as chair or co-chair</div></div>`; })()}
       <div class="tile"><div class="k">Letters owed</div><div class="v">${D.letters.filter(l => l.status === "requested" || l.status === "writing").length}</div><div class="s">requested or in progress</div></div></div>
     <div class="card"><div class="card-head"><h3>To do</h3><span class="sub">Letters, meetings, evaluations, sign-offs and renewals, by date</span></div><div class="table-wrap"><table><tbody>
     ${todo.map(t => `<tr class="click" onclick="${t.act}"><td style="width:170px">${badge(t.due)}</td><td><span class="badge">${t.kind}</span> <b>${esc(t.who || "")}</b>${t.who ? ": " : ""}${esc(t.what)}${t.hint ? `<div class="hint" style="margin:0">${esc(t.hint)}</div>` : ""}</td><td class="num">${t.done ? `<button class="sm" onclick="event.stopPropagation();${t.done}">Done</button>` : ""}</td></tr>`).join("") || `<tr><td class="empty">Nothing waiting on you.</td></tr>`}
     </tbody></table></div></div>
+    ${myCommitteesCard()}
     <div class="card"><div class="card-head"><h3>Letters you've written</h3><span class="sub">${written.length} in all</span></div><div class="table-wrap"><table><thead><tr><th>Sent</th><th>For</th><th>Where</th><th>Kind</th><th>Outcome</th></tr></thead><tbody>
     ${written.map(l => `<tr class="click" onclick="editLetterAny('${l.letter_id}')"><td>${fmtD(l.sent_on) || "—"}</td><td><b>${esc(whoOf(l))}</b>${l.person_id ? "" : ' <span class="badge">not in the lab</span>'}</td><td>${esc(l.recipient)}${l.purpose ? `<div class="hint" style="margin:0">${esc(l.purpose)}</div>` : ""}</td><td>${esc(LKIND_LABEL[l.kind] || "")}</td><td>${esc({ pending: "waiting to hear", awarded: "awarded", accepted: "accepted / hired", not_selected: "not selected", unknown: "unknown" }[l.outcome] || "")}</td></tr>`).join("") || `<tr><td colspan="5" class="empty">No letters logged yet.</td></tr>`}
     </tbody></table></div></div>
@@ -1389,6 +1394,59 @@ function editTodo(id) {
 }
 async function doneTodo(id) { await ok(sb.from("pm_todos").update({ done_on: iso(TODAY) }).eq("todo_id", id)); await loadOne("todos"); render(); toast("Done"); }
 async function delTodo(id) { if (!confirm("Delete this to-do?")) return; await ok(sb.from("pm_todos").delete().eq("todo_id", id)); await loadOne("todos"); closeModal(); render(); }
+
+// My committees -----------------------------------------------------------------------------------------------
+const COMROLE = { chair: "Chair", co_chair: "Co-chair", member: "Member", outside: "Outside member", external: "External member" };
+const CM_KIND = { meeting: "Committee meeting", proposal: "Proposal defense", prelims: "Prelim exam", defense: "Final defense", other: "Meeting" };
+function allMyCommittees() {
+  const lab = D.people.filter(p => p.status === "active" && (p.committee || []).some(c => c.name === "Michael McKain") && !D.committees.some(c => c.person_id === p.person_id)).map(p => {
+    const me = p.committee.find(c => c.name === "Michael McKain");
+    const next = D.reviews.filter(r => r.person_id === p.person_id && pDate(r.held_on) >= TODAY).sort((a, b) => a.held_on < b.held_on ? -1 : 1)[0];
+    return { lab: true, person_id: p.person_id, student_name: p.name, role: me.role, degree: POS_SHORT[p.position], program: "Your lab", status: "active", next: next && { held_on: next.held_on, text: next.notes } };
+  });
+  const other = D.committees.map(c => { const next = D.cmeetings.filter(m => m.committee_id === c.committee_id && pDate(m.held_on) >= TODAY).sort((a, b) => a.held_on < b.held_on ? -1 : 1)[0];
+    return { ...c, next: next && { held_on: next.held_on, text: [next.time_text, next.location].filter(Boolean).join(", "), meeting_id: next.meeting_id } }; });
+  return [...lab, ...other].sort((a, b) => (a.status !== "active") - (b.status !== "active") || (a.next ? a.next.held_on : "9999").localeCompare(b.next ? b.next.held_on : "9999") || a.student_name.localeCompare(b.student_name));
+}
+function myCommitteesCard() {
+  const all = allMyCommittees();
+  const ST = { active: ["ok", "active"], finished: ["", "finished"], left: ["", "left"] };
+  return `<div class="card"><div class="card-head"><h3>My committees</h3><div class="tools"><span class="sub">Your lab students' committees come from their pages</span><button class="sm" onclick="editMyCommittee()">Add a committee</button></div></div><div class="table-wrap"><table><thead><tr><th>Student</th><th>Your role</th><th>Program</th><th>Next meeting</th><th>Status</th><th></th></tr></thead><tbody>
+    ${all.map(c => `<tr class="click" onclick="${c.lab ? `openPerson('${c.person_id}');setTab('profile')` : `editMyCommittee('${c.committee_id}')`}"><td><b>${esc(c.student_name)}</b>${c.lab ? ' <span class="badge blue">lab</span>' : ""}</td><td>${esc(COMROLE[c.role] || "")}</td><td>${esc([c.degree, c.program].filter(Boolean).join(", "))}${c.advisor ? `<div class="hint" style="margin:0">Advisor: ${esc(c.advisor)}</div>` : ""}</td><td>${c.next ? `${fmtD(c.next.held_on)}${c.next.text ? `<div class="hint" style="margin:0">${esc(c.next.text)}</div>` : ""}` : "—"}</td><td><span class="badge ${ST[c.status][0]}">${ST[c.status][1]}</span></td><td class="num">${c.lab ? "" : `<button class="sm" onclick="event.stopPropagation();editCMeeting(null,'${c.committee_id}')">Add meeting</button>`}</td></tr>`).join("") || `<tr><td colspan="6" class="empty">No committees yet.</td></tr>`}
+    </tbody></table></div></div>`;
+}
+function editMyCommittee(id) {
+  const c = id ? D.committees.find(x => x.committee_id === id) : { role: "member", status: "active" };
+  const sel = (idv, opts, v) => `<select id="${idv}">${opts.map(([k, l]) => `<option value="${k}" ${String(v ?? "") === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
+  const ms = id ? D.cmeetings.filter(m => m.committee_id === id).sort((a, b) => a.held_on < b.held_on ? 1 : -1) : [];
+  modal(id ? c.student_name : "Add a committee", `<div class="grid">
+    <div class="full"><label>Student</label><input id="c-name" value="${esc(c.student_name || "")}" placeholder="First Last"></div>
+    <div><label>Your role</label>${sel("c-role", Object.entries(COMROLE), c.role)}</div><div><label>Status</label>${sel("c-status", [["active", "Active"], ["finished", "Finished"], ["left", "Left the program"]], c.status)}</div>
+    <div><label>Degree</label><input id="c-degree" value="${esc(c.degree || "")}" placeholder="Ph.D., M.S."></div><div><label>Program or department</label><input id="c-program" value="${esc(c.program || "")}"></div>
+    <div><label>Their advisor</label><input id="c-advisor" value="${esc(c.advisor || "")}" list="bsc-faculty2"></div><div><label>Finished on</label><input type="date" id="c-finished" value="${c.finished_on || ""}"></div>
+    <div class="full"><label>Notes</label><textarea id="c-notes">${esc(c.notes || "")}</textarea></div></div>
+    <datalist id="bsc-faculty2">${BSC_FACULTY.map(f => `<option value="${esc(f.name)}">`).join("")}</datalist>
+    ${id ? `<h4 style="margin:16px 0 6px;color:var(--evergreen)">Meetings</h4>${ms.map(m => `<div class="hint" style="margin:0 0 4px"><a onclick="editCMeeting('${m.meeting_id}')">${fmtD(m.held_on)}</a> · ${esc(CM_KIND[m.kind])}${m.time_text ? " · " + esc(m.time_text) : ""}${m.location ? " · " + esc(m.location) : ""}</div>`).join("") || '<p class="hint">None yet.</p>'}<button class="sm" onclick="editCMeeting(null,'${id}')">Add meeting</button>` : ""}`, async () => {
+    const v = { student_name: val("c-name"), role: val("c-role"), status: val("c-status"), degree: val("c-degree"), program: val("c-program"), advisor: val("c-advisor"), finished_on: val("c-finished"), notes: val("c-notes") };
+    if (!v.student_name) return mErr("Enter the student's name.");
+    if (id) await ok(sb.from("pm_committees").update(v).eq("committee_id", id)); else await ok(sb.from("pm_committees").insert(v));
+    await loadOne("committees"); closeModal(); render(); toast("Saved");
+  }, "Save", { wide: true, left: id ? `<button class="danger left" onclick="delMyCommittee('${id}')">Delete</button>` : "" });
+}
+async function delMyCommittee(id) { if (!confirm("Delete this committee and its meetings? To keep the record, set it to Finished instead.")) return; await ok(sb.from("pm_committees").delete().eq("committee_id", id)); await loadOne("committees"); await loadOne("cmeetings"); closeModal(); render(); }
+function editCMeeting(id, committeeId) {
+  const m = id ? D.cmeetings.find(x => x.meeting_id === id) : { committee_id: committeeId, kind: "meeting" };
+  const c = D.committees.find(x => x.committee_id === m.committee_id);
+  modal(`${c ? c.student_name + ": " : ""}${id ? "meeting" : "add a meeting"}`, `<div class="grid"><div><label>Date</label><input type="date" id="m-date" value="${m.held_on || ""}"></div><div><label>Time</label><input id="m-time" value="${esc(m.time_text || "")}" placeholder="1–3 pm"></div>
+    <div><label>Kind</label><select id="m-kind">${Object.entries(CM_KIND).map(([k, l]) => `<option value="${k}" ${m.kind === k ? "selected" : ""}>${l}</option>`).join("")}</select></div><div><label>Where</label><input id="m-loc" value="${esc(m.location || "")}" placeholder="Mary Harmon Bryant 424"></div>
+    <div class="full"><label>Notes</label><textarea id="m-notes">${esc(m.notes || "")}</textarea></div></div>`, async () => {
+    const v = { committee_id: m.committee_id, held_on: val("m-date"), time_text: val("m-time"), kind: val("m-kind"), location: val("m-loc"), notes: val("m-notes") };
+    if (!v.held_on) return mErr("Pick the date.");
+    if (id) await ok(sb.from("pm_committee_meetings").update(v).eq("meeting_id", id)); else await ok(sb.from("pm_committee_meetings").insert(v));
+    await loadOne("cmeetings"); closeModal(); render(); toast("Saved");
+  }, "Save", { left: id ? `<button class="danger left" onclick="delCMeeting('${id}')">Delete</button>` : "" });
+}
+async function delCMeeting(id) { if (!confirm("Delete this meeting?")) return; await ok(sb.from("pm_committee_meetings").delete().eq("meeting_id", id)); await loadOne("cmeetings"); closeModal(); render(); }
 
 // Private notes --------------------------------------------------------------------------------------------
 function renderNotes(p) {
