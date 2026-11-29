@@ -648,7 +648,7 @@ function renderEveryone() {
     const tl = timeLimit(p), lastU = D.updates.filter(u => u.person_id === p.person_id).map(u => u.created_at).sort().pop();
     const cur = currentSemNo(p);
     rows += `<tr class="click" onclick="openPerson('${p.person_id}')">
-      <td><b>${esc(p.name)}</b>${p.status !== "active" ? ` <span class="badge">${esc(p.status)}</span>` : ""}${p.user_id ? "" : ` <span class="badge warn" title="Not linked to a Muninn account, so they can't sign in yet">no sign-in</span>`}<div class="hint" style="margin:0">${esc(POS_SHORT[p.position])}${isGrad(p) && cur ? ` · semester ${cur}` : ""}</div></td>
+      <td><b>${esc(p.name)}</b>${p.status !== "active" ? ` <span class="badge">${esc(p.status)}</span>` : ""}${p.user_id ? "" : ` <span class="badge warn" title="Not linked to a Muninn account, so they can't sign in yet">no sign-in</span>`}<div class="hint" style="margin:0">${esc(POS_SHORT[p.position])}${isGrad(p) && cur ? ` · semester ${cur}` : ""}</div>${degreesOf(p).length ? `<div class="hint" style="margin:0">${degreesOf(p).map(d => esc(degreeShort(d))).join(" · ")}</div>` : ""}</td>
       <td><div class="bar"><div style="width:${pct}%"></div></div><div class="hint" style="margin:2px 0 0">${pct}%</div></td>
       <td>${next ? `${esc(next.title)}<div class="hint" style="margin:0">${fmtD(next.due)}</div>` : "—"}</td>
       <td>${over ? `<span class="badge bad">${over} overdue</span>` : `<span class="badge ok">on track</span>`}</td>
@@ -728,6 +728,7 @@ function renderOverview(p) {
     <div>${timelineHTML(p, st)}</div>
   </div></div>
   ${alertsFor(p, st)}
+  ${(isGrad(p) || p.position === "postdoc") && !degreesOf(p).length ? `<div class="callout info no-print">Where did you earn your earlier degrees? Add them once for your CV and letters. <button class="sm primary" onclick="editDegrees()">Add degrees</button></div>` : ""}
   ${isGrad(p) && (!Array.isArray(p.committee) || p.committee.length < 2) ? `<div class="callout info no-print">Who's on your committee? Add them once and Michael won't have to ask. <button class="sm primary" onclick="editCommittee()">Add committee members</button></div>` : ""}
   ${upcomingMeetings(p)}
   <div class="tiles">
@@ -736,6 +737,7 @@ function renderOverview(p) {
     ${g != null ? `<div class="tile"><div class="k">GPA</div><div class="v">${g.toFixed(2)}</div><div class="s">UA letter grades</div></div>` : ""}
     <div class="tile"><div class="k">Papers</div><div class="v">${papers.length}</div><div class="s">${pubs} published or accepted</div></div>
     <div class="tile"><div class="k">Awards &amp; grants won</div><div class="v">${money(money_) || "$0"}</div><div class="s">${mine("items").filter(i => ["grant", "fellowship", "travel_award", "award"].includes(i.kind)).length} entered</div></div>
+    ${(() => { const sub = submitted(mine("items")), won = sub.filter(i => i.status === "awarded").length, wait = sub.filter(i => i.status === "applied").length; return `<div class="tile"><div class="k">Applications</div><div class="v">${sub.length}</div><div class="s">${won} funded${wait ? ` · ${wait} waiting to hear` : ""}</div></div>`; })()}
     <div class="tile"><div class="k">Lab support</div><div class="v">${money(support) || "$0"}</div><div class="s">travel, registration and more</div></div>
     <div class="tile"><div class="k">Letters from Michael</div><div class="v">${mine("letters").filter(l => l.status === "written").length}</div><div class="s">${mine("letters").filter(l => l.status === "requested").length} requested</div></div>
   </div>
@@ -744,7 +746,14 @@ function renderOverview(p) {
       <div class="table-wrap"><table><tbody>${next.map(s => `<tr><td>${esc(s.title)}${s.optional ? ' <span class="badge">optional</span>' : ""}</td><td class="num">${s.due ? fmtD(s.due) : ""}<br>${stateBadge(s)}</td></tr>`).join("") || `<tr><td class="empty">Everything's done.</td></tr>`}</tbody></table></div></div>
     <div class="card"><div class="card-head"><h3>Latest update</h3><a onclick="setTab('updates')" class="sub">All updates →</a></div><div class="card-body">${latestUpdate()}</div></div>
   </div>
+  ${applicationsCard(p)}
   ${comingUpFor(p)}`;
+}
+function applicationsCard(p) {
+  const l = submitted(mine("items")).sort((a, b) => (b.start_date || "0").localeCompare(a.start_date || "0"));
+  if (!l.length) return "";
+  const ST = { applied: ["blue", "waiting to hear"], awarded: ["ok", "funded"], declined: ["", "not funded"] };
+  return `<div class="card"><div class="card-head"><h3>Applications</h3><span class="sub">${l.length} submitted · ${l.filter(i => i.status === "awarded").length} funded. Every application counts.</span></div><div class="table-wrap"><table><tbody>${l.map(i => `<tr class="click" onclick="editRec('items','${i.item_id}')"><td style="width:110px">${fmtMY(i.start_date) || "—"}</td><td><b>${esc(i.title)}</b>${i.org ? `<div class="hint" style="margin:0">${esc(i.org)}</div>` : ""}</td><td class="num"><span class="badge ${ST[i.status][0]}">${ST[i.status][1]}</span>${i.amount && i.status === "awarded" ? `<div class="hint" style="margin:0">${money(i.amount)}</div>` : ""}</td></tr>`).join("")}</tbody></table></div></div>`;
 }
 function stateBadge(s) {
   if (s.done) return `<span class="badge ok">done ${fmtD(s.done)}</span>`;
@@ -949,7 +958,8 @@ function renderActivities(p) {
     GROUPS.map(([g, kinds]) => {
       const list = it.filter(i => kinds.includes(i.kind)).sort((a, b) => (b.start_date || "").localeCompare(a.start_date || ""));
       const total = kinds.includes("grant") ? list.filter(i => i.status === "awarded" || i.status === "done" || !i.status).reduce((s, i) => s + (+i.amount || 0), 0) : 0;
-      return `<div class="card"><div class="card-head"><h3>${g}</h3><div class="tools">${total ? `<span class="sub">${money(total)} won</span>` : ""}<button class="sm" onclick="editRec('items',null,{kind:'${kinds[0]}'})">Add</button></div></div>
+      const subN = kinds.includes("grant") ? submitted(list) : [];
+      return `<div class="card"><div class="card-head"><h3>${g}</h3><div class="tools">${subN.length ? `<span class="sub">${subN.length} applied · ${subN.filter(i => i.status === "awarded").length} funded · every application counts</span>` : ""}${total ? `<span class="sub">${money(total)} won</span>` : ""}<button class="sm" onclick="editRec('items',null,{kind:'${kinds[0]}'})">Add</button></div></div>
       <div class="table-wrap"><table><tbody>${list.map(i => `<tr class="click" onclick="editRec('items','${i.item_id}')"><td style="width:120px">${fmtMY(i.start_date)}</td><td><b>${esc(i.title)}</b><div class="hint" style="margin:0">${esc([KINDS[i.kind], i.org, i.role, i.location].filter(Boolean).join(" · "))}</div></td><td>${i.status ? `<span class="badge ${i.status === "awarded" || i.status === "done" ? "ok" : i.status === "declined" ? "" : "blue"}">${esc({ planned: "planned", applied: "applied", awarded: "awarded", declined: "not funded", done: "done" }[i.status])}</span>` : ""}</td><td class="num">${money(i.amount)}</td></tr>`).join("") || `<tr><td class="empty">Nothing yet.</td></tr>`}</tbody></table></div></div>`;
     }).join("");
 }
@@ -1052,11 +1062,13 @@ function renderProfile(p) {
       <tr><td style="color:var(--muted)">Joined the McKain lab</td><td>${fmtD(p.lab_start) || "—"}</td></tr>
       <tr><td style="color:var(--muted)">Expected ${isGrad(p) || p.position === "undergrad" ? "graduation" : "end"}</td><td>${fmtD(p.expected_grad) || (gradDate(p) ? fmtD(gradDate(p)) + " <span class='hint'>(default)</span>" : "—")}</td></tr>
       ${isGrad(p) ? `<tr><td style="color:var(--muted)">Expected defense</td><td>${fmtD(p.expected_defense) || "—"}</td></tr>` : ""}
-      ${row("funding", "Current support")}${row("extension_note", "Approved extensions")}${row("prior_degrees", "Earlier degrees")}
+      ${row("funding", "Current support")}${row("extension_note", "Approved extensions")}
     </tbody></table></div></div>
     <div class="card"><div class="card-head"><h3>Research and contact</h3></div><div class="table-wrap"><table><tbody>
       ${row("research_title", "Project")}${row("research_summary", "Summary")}${row("career_goals", "Career goals")}${row("email", "Email")}${row("orcid", "ORCID")}${row("website", "Website")}
     </tbody></table></div></div></div>
+    <div class="card"><div class="card-head"><h3>Degrees earned</h3><button class="sm" onclick="editDegrees()">Edit</button></div><div class="table-wrap"><table><thead><tr><th>Degree</th><th>Field</th><th>School</th><th class="num">Year</th></tr></thead><tbody>
+      ${degreesOf(p).map(d => `<tr><td>${esc(d.degree || "")}</td><td>${esc(d.field || "")}</td><td>${esc(d.school || "")}</td><td class="num">${d.year || ""}</td></tr>`).join("") || `<tr><td colspan="4" class="empty">No earlier degrees entered yet.</td></tr>`}</tbody></table></div></div>
     ${isGrad(p) ? `<div class="card"><div class="card-head"><h3>Committee</h3><button class="sm" onclick="editCommittee()">Edit</button></div><div class="table-wrap"><table><thead><tr><th>Name</th><th>Department</th><th>Institution</th><th>Role</th></tr></thead><tbody>
       ${com.map(c => `<tr><td>${esc(c.name)}</td><td>${esc(c.dept || "")}</td><td>${esc(c.institution || "")}</td><td>${esc({ chair: "Chair (advisor)", co_chair: "Co-advisor (co-chair)", member: "Member", outside: "Outside the department", external: "External (other institution)" }[c.role] || "")}</td></tr>`).join("") || `<tr><td colspan="4" class="empty">No committee entered yet.</td></tr>`}
       </tbody></table></div><div class="card-body" style="padding-top:6px">${committeeCheck(p, com)}</div></div>` : ""}`;
@@ -1070,6 +1082,23 @@ function committeeCheck(p, com) {
 }
 // UA Biological Sciences faculty, from bsc.ua.edu/directory (Faculty), Nov 2026. Update when people join or leave.
 const BSC_FACULTY = ["Nicole Ackermans|Assistant Professor", "Carla Atkinson|Professor", "Jon Benstead|Professor", "Edward Burress|Assistant Professor", "Guy Caldwell|University Distinguished Research Professor", "Kim Caldwell|Professor", "Julia Cherry|Professor", "Stanislava Chtarbanova-Rudloff|Associate Professor", "R. Nathan Correll|Associate Professor", "Jonathan Dombrosky|Assistant Professor", "Ryan Earley|Associate Professor", "Paige Ferguson|Associate Professor", "Phillip Harris|Professor", "Pamela Hart|Assistant Professor", "Melanie Higgins|Assistant Professor", "Kenneth Hoadley|Associate Professor", "Tyler Hodges|Associate Professor", "Alex Huryn|Professor", "Atulya Iyengar|Assistant Professor", "Matthew Jenny|Associate Professor", "Nate Jones|Associate Professor", "Megan Kiedrowski|Assistant Professor", "Kevin Kocot|Professor", "Kimberly Lackey|Associate Professor", "Daryl Lam|Professor", "Jayne Lampley|Assistant Professor", "Jeff Lozier|Professor", "Therese McGinn|Associate Professor", "Michael McKain|Associate Professor", "Julie Olson|Professor", "Soyoung Park|Assistant Professor", "Jenna Poole|Assistant Professor", "Katrina Ramonell|Associate Professor", "Laura Reed|Professor", "Arial Shogren|Associate Professor", "Gregory Starr|Professor", "Christina Staudhammer|Professor", "Steve Thomas|Professor", "Ben Titus|Assistant Professor", "Robert Visalli|Professor", "John Yoder|Associate Professor"].map(x => { const [name, title] = x.split("|"); return { name, title }; });
+const degreesOf = p => (Array.isArray(p.degrees) ? p.degrees : []).slice().sort((a, b) => (b.year || 0) - (a.year || 0));
+const degreeText = d => [[d.degree, d.field].filter(Boolean).join(" in "), d.school].filter(Boolean).join(", ") + (d.year ? `, ${d.year}` : "");
+const degreeShort = d => [[d.degree, d.field].filter(Boolean).join(" "), (d.school || "").split(",")[0]].filter(Boolean).join(", ");
+function editDegrees() {
+  const p = P(); let ds = degreesOf(p).map(d => ({ ...d }));
+  if (!ds.length) ds.push({ degree: "B.S." });
+  const draw = () => document.getElementById("deg-rows").innerHTML = ds.map((d, i) => `<div class="com-row" style="grid-template-columns:90px 1.2fr 1.6fr 80px 32px"><input data-i="${i}" data-k="degree" value="${esc(d.degree || "")}" placeholder="B.S." list="deg-kinds"><input data-i="${i}" data-k="field" value="${esc(d.field || "")}" placeholder="Biology"><input data-i="${i}" data-k="school" value="${esc(d.school || "")}" placeholder="Mississippi State University"><input data-i="${i}" data-k="year" value="${esc(d.year ?? "")}" placeholder="2024" inputmode="numeric"><button class="sm" data-del="${i}">×</button></div>`).join("");
+  modal("Degrees you've earned", `<p class="hint" style="margin-top:0">Every degree before this one: bachelor's, master's, anything else. Degree, field, school, and the year you finished.</p><div id="deg-rows"></div><datalist id="deg-kinds">${["B.S.", "B.A.", "M.S.", "M.A.", "Ph.D.", "A.S.", "B.Sc.", "M.Sc."].map(x => `<option value="${x}">`).join("")}</datalist><button class="sm" id="deg-add">Add a degree</button>`, async () => {
+    const clean = ds.filter(d => (d.degree || d.school || "").trim()).map(d => ({ degree: (d.degree || "").trim(), field: (d.field || "").trim(), school: (d.school || "").trim(), year: /^\d{4}$/.test(String(d.year || "").trim()) ? +d.year : null }));
+    await ok(sb.from("pm_people").update({ degrees: clean }).eq("person_id", p.person_id)); await loadOne("people"); closeModal(); render(); toast("Saved");
+  }, "Save", { wide: true });
+  draw();
+  const host = document.getElementById("deg-rows");
+  host.oninput = e => { const t = e.target; if (t.dataset.k) ds[+t.dataset.i][t.dataset.k] = t.value; };
+  host.onclick = e => { if (e.target.dataset.del != null) { ds.splice(+e.target.dataset.del, 1); draw(); } };
+  document.getElementById("deg-add").onclick = () => { ds.push({}); draw(); };
+}
 function editCommittee() {
   const p = P(); let com = (Array.isArray(p.committee) ? p.committee : []).map(c => ({ ...c }));
   const draw = () => document.getElementById("com-rows").innerHTML = com.map((c, i) => `<div class="com-row"><input data-i="${i}" data-k="name" list="bsc-faculty" autocomplete="off" value="${esc(c.name || "")}" placeholder="Name"><input data-i="${i}" data-k="dept" value="${esc(c.dept || "")}" placeholder="Department"><input data-i="${i}" data-k="institution" value="${esc(c.institution || "")}" placeholder="Institution"><select data-i="${i}" data-k="role">${[["member", "Member"], ["chair", "Chair (advisor)"], ["co_chair", "Co-advisor (co-chair)"], ["outside", "Outside dept"], ["external", "External"]].map(([k, l]) => `<option value="${k}" ${c.role === k ? "selected" : ""}>${l}</option>`).join("")}</select><button class="sm" data-del="${i}">×</button></div>`).join("");
@@ -1109,7 +1138,6 @@ function editPerson(id) {
     <div><label>End date (postdocs, staff)</label><input id="f-end_date" type="date" value="${p.end_date || ""}"></div>
     <div><label>Current support</label><input id="f-funding" value="${esc(p.funding || "")}" placeholder="GTA, GRA on NSF…, fellowship"></div>
     <div class="full"><label>Approved extensions</label><input id="f-extension_note" value="${esc(p.extension_note || "")}"></div>
-    <div class="full"><label>Earlier degrees (one per line: degree, school, year)</label><textarea id="f-prior_degrees">${esc(p.prior_degrees || "")}</textarea></div>
     <div class="full"><label>Project title</label><input id="f-research_title" value="${esc(p.research_title || "")}"></div>
     <div class="full"><label>Research summary</label><textarea id="f-research_summary">${esc(p.research_summary || "")}</textarea></div>
     <div class="full"><label>Career goals</label><textarea id="f-career_goals">${esc(p.career_goals || "")}</textarea></div>
@@ -1117,7 +1145,7 @@ function editPerson(id) {
   </div>`;
   const left = id && isMentor ? `<button class="danger left" onclick="delPerson('${id}')">Delete</button>` : "";
   modal(id ? "Edit profile" : "Add a person", body, async () => {
-    const keys = ["degree_program", "program_term", "program_year", "lab_start", "entered_with", "capstone_option", "expected_grad", "expected_defense", "end_date", "funding", "extension_note", "prior_degrees", "research_title", "research_summary", "career_goals", "email", "orcid", "website"];
+    const keys = ["degree_program", "program_term", "program_year", "lab_start", "entered_with", "capstone_option", "expected_grad", "expected_defense", "end_date", "funding", "extension_note", "research_title", "research_summary", "career_goals", "email", "orcid", "website"];
     const v = {}; keys.forEach(k => v[k] = val("f-" + k)); if (v.program_year) v.program_year = +v.program_year;
     if (isMentor) { v.name = val("f-name"); v.user_id = val("f-user"); v.position = val("f-position"); v.status = val("f-status"); if (!v.name) return mErr("Enter a name."); }
     if (id) await ok(sb.from("pm_people").update(v).eq("person_id", id));
@@ -1145,7 +1173,7 @@ function renderCV(p) {
   const sec = (title, list, fn) => list.length ? `<h2>${title}</h2>${list.map(fn).join("")}` : "";
   const itemRow = i => `<div class="row"><div class="when">${esc(when(i))}</div><div>${esc(i.title)}${i.org ? ", " + esc(i.org) : ""}${i.role ? " (" + esc(i.role) + ")" : ""}${i.location ? ". " + esc(i.location) : ""}${i.amount ? ". " + money(i.amount) : ""}</div></div>`;
   const edu = [isGrad(p) ? `<div class="row"><div class="when">${esc(p.program_year || "")}–${gradDate(p) ? "expected " + gradDate(p).getFullYear() : "present"}</div><div>${esc(p.degree_program || POS[p.position].replace(" student", ""))}, University of Alabama. Advisor: Michael R. McKain.${p.research_title ? " " + esc(p.research_title) + "." : ""}</div></div>` : "",
-    ...(p.prior_degrees || "").split("\n").filter(Boolean).map(l => `<div class="row"><div class="when"></div><div>${esc(l)}</div></div>`)].join("");
+    ...degreesOf(p).map(d => `<div class="row"><div class="when">${d.year || ""}</div><div>${esc(degreeText(d).replace(/, \d{4}$/, ""))}</div></div>`)].join("");
   const cvHTML = `<div class="cv" id="cv"><h1>${esc(p.name)}</h1><div class="contact">${esc([p.email, p.orcid && "ORCID " + p.orcid, p.website].filter(Boolean).join(" · ")) || "Department of Biological Sciences, University of Alabama"}</div>
     ${edu ? `<h2>Education</h2>${edu}` : ""}
     ${p.research_summary ? `<h2>Research</h2><p>${esc(p.research_summary)}</p>` : ""}
@@ -1164,6 +1192,7 @@ function briefText(p) {
   L.push(`${p.name}: ${POS[p.position]}${p.degree_program ? " (" + p.degree_program + ")" : ""}.`);
   L.push(`In the McKain lab since ${fmtD(p.lab_start) || "?"}${p.program_term ? `; entered the UA program ${termName(p.program_term, p.program_year)}` : ""}${isGrad(p) && currentSemNo(p) ? `; now in semester ${currentSemNo(p)}` : ""}.`);
   if (gradDate(p)) L.push(`Expected ${isGrad(p) ? "graduation" : "end"}: ${fmtMY(gradDate(p))}.`);
+  if (degreesOf(p).length) L.push(`Earlier degrees: ${degreesOf(p).map(degreeText).join("; ")}.`);
   if (p.research_title) L.push(`Project: ${p.research_title}.`);
   if (p.research_summary) L.push(`Summary: ${p.research_summary}`);
   if (p.career_goals) L.push(`Career goals: ${p.career_goals}`);
@@ -1188,6 +1217,8 @@ function briefText(p) {
 }
 
 // Opportunities & dates ------------------------------------------------------------------------------
+const FUNDING_KINDS = ["grant", "fellowship", "travel_award", "award"];
+const submitted = l => l.filter(i => FUNDING_KINDS.includes(i.kind) && ["applied", "awarded", "declined"].includes(i.status));
 const FOCUS = { research: "Their research", person: "Them as a person", both: "Research and person" };
 const FOCUS_HINT = { research: "Focus on the research: the question and why it matters, their role and independence, their skills and productivity, and their promise as a scientist.", person: "Focus on them as a person: character, leadership, service and broader impacts, resilience, and how they work with others.", both: "Cover both: the merit of the research and their role in it, and who they are: character, leadership, broader impacts." };
 const letterDue = o => o.letter_due_on || o.due_on;
@@ -1319,6 +1350,7 @@ function renderMyList() {
   return `<div class="page-head"><div><h2>My list</h2><p>What you're doing for people and what's coming up, across the lab and beyond it. Letters for anyone you write for, students or not, go here too.</p></div><div class="tools"><button onclick="editTodo()">Add a to-do</button><button class="primary" onclick="editLetterAny()">Log a letter</button></div></div>
     <div class="tiles"><div class="tile"><div class="k">To do</div><div class="v">${todo.length}</div><div class="s">${todo.filter(t => t.due && daysTo(t.due) <= 7).length} in the next week</div></div>
       <div class="tile"><div class="k">Letters in ${yr}</div><div class="v">${thisYear.length}</div><div class="s">for ${people.size} ${people.size === 1 ? "person" : "people"}</div></div>
+      ${(() => { const sub = submitted(D.items).filter(i => (i.start_date || "").startsWith(yr)); return `<div class="tile"><div class="k">Applications in ${yr}</div><div class="v">${sub.length}</div><div class="s">by ${new Set(sub.map(i => i.person_id)).size} lab members · ${sub.filter(i => i.status === "awarded").length} funded</div></div>`; })()}
       <div class="tile"><div class="k">Letters owed</div><div class="v">${D.letters.filter(l => l.status === "requested" || l.status === "writing").length}</div><div class="s">requested or in progress</div></div></div>
     <div class="card"><div class="card-head"><h3>To do</h3><span class="sub">Letters, meetings, evaluations, sign-offs and renewals, by date</span></div><div class="table-wrap"><table><tbody>
     ${todo.map(t => `<tr class="click" onclick="${t.act}"><td style="width:170px">${badge(t.due)}</td><td><span class="badge">${t.kind}</span> <b>${esc(t.who || "")}</b>${t.who ? ": " : ""}${esc(t.what)}${t.hint ? `<div class="hint" style="margin:0">${esc(t.hint)}</div>` : ""}</td><td class="num">${t.done ? `<button class="sm" onclick="event.stopPropagation();${t.done}">Done</button>` : ""}</td></tr>`).join("") || `<tr><td class="empty">Nothing waiting on you.</td></tr>`}
