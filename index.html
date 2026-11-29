@@ -424,7 +424,8 @@ function gradSemStart(p) { const g = gradDate(p); if (!g) return null; const m =
 function timeLimit(p) { const s = programStart(p); if (!s) return null; if (p.position === "phd") return new Date(s.getFullYear() + 7, s.getMonth(), s.getDate()); if (isMS(p)) return new Date(s.getFullYear() + 6, s.getMonth(), s.getDate()); return null; }
 function fundingEnd(p) { const s = programStart(p); if (!s) return null; const n = p.position === "phd" ? (p.entered_with === "masters" ? 4 : 5) : isMS(p) ? 2 : null; return n ? new Date(s.getFullYear() + n, s.getMonth(), s.getDate() - 1) : null; }
 
-const FORMS = "https://bsc.ua.edu/forms-for-graduate-students/";
+const FORMS = "https://bsc.ua.edu/forms-for-graduate-students/", UG_FORMS = "https://bsc.ua.edu/undergraduate/forms-for-undergraduates/";
+const formsFor = p => isGrad(p) ? ["BSC graduate forms", FORMS] : p.position === "undergrad" ? ["BSC undergraduate forms", UG_FORMS] : null;
 // Each step: key, title, due (Date), form, note, optional, auto (fn returning a done date or null)
 function steps(p) {
   const out = [], add = (key, title, due, extra = {}) => out.push({ key, title, due, ...extra });
@@ -798,7 +799,7 @@ function renderMilestones(p) {
   const revs = mine("reviews").sort((a, b) => a.held_on < b.held_on ? 1 : -1);
   const RES = { pass: ["ok", "Pass"], probationary: ["warn", "Probationary pass"], fail: ["bad", "Fail"] };
   return head(p, "Milestones", `${esc(POS[p.position])}${isGrad(p) ? " · from the 2026–27 BSC Graduate Student Toolkit and timeline checklist. Deadlines are worked out from the semester you entered; Michael can move one if a different date was agreed." : ""} Click a step to record when it was done.`,
-    (isMentor && st.filter(needsSignoff).length ? `<button class="primary" onclick="signOffAll()">Sign off all ${st.filter(needsSignoff).length}</button>` : "") + (isMentor ? `<button onclick="addCustomMilestone()">Add a milestone</button>` : "") + `<a href="${FORMS}" target="_blank" rel="noopener"><button>BSC forms</button></a>`) +
+    (isMentor && st.filter(needsSignoff).length ? `<button class="primary" onclick="signOffAll()">Sign off all ${st.filter(needsSignoff).length}</button>` : "") + (isMentor ? `<button onclick="addCustomMilestone()">Add a milestone</button>` : "") + (formsFor(p) ? `<a href="${formsFor(p)[1]}" target="_blank" rel="noopener"><button>${formsFor(p)[0]}</button></a>` : "")) +
     `<div class="card"><div class="table-wrap"><table><thead><tr><th></th><th>Step</th><th class="num">Due</th><th>Status</th></tr></thead><tbody>${rows || `<tr><td colspan="4" class="empty">${isGrad(p) ? "Add the semester you entered the program on the Profile tab to see your milestones." : "No milestones yet."}</td></tr>`}</tbody></table></div></div>
     <div class="card"><div class="card-head"><h3>${isGrad(p) ? "Committee meetings and annual reviews" : "Reviews and check-ins"}</h3><button class="sm" onclick="editRec('reviews')">${isMentor ? "Add a meeting or review" : "Add a committee meeting"}</button></div>
     <div class="table-wrap"><table><thead><tr><th>Date</th><th>Kind</th><th>Result</th><th>Evaluation sent</th><th>Notes</th></tr></thead><tbody>
