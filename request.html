@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Request a letter or review · Michael McKain</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✉️</text></svg>">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root { --evergreen: #002400; --forest: #273b09; --teal: #007A62; --teal-bright: #00a583; --teal-soft: #e6f2ee; --paper: #f6f7f4; --ink: #142010; --muted: #5c6b55; --line: #dfe4d8; --danger: #8a2a1f; --danger-soft: #f9ece9; --amber-soft: #fdf3e2; --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--font); background: var(--paper); color: var(--ink); line-height: 1.55; -webkit-font-smoothing: antialiased; }
+  header { background: var(--evergreen); color: #fff; padding: 26px 16px 22px; }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  .eyebrow { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: #2fd0ad; margin-bottom: 6px; }
+  h1 { font-size: 23px; margin: 0; font-weight: 650; }
+  .sub { color: #a9c2b2; font-size: 14px; margin: 6px 0 0; }
+  main { padding: 22px 16px 60px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 18px; margin-bottom: 16px; }
+  .card h2 { font-size: 15px; margin: 0 0 12px; color: var(--evergreen); }
+  .seg { display: flex; gap: 8px; margin-bottom: 16px; }
+  .seg button { flex: 1; padding: 12px; border-radius: 9px; border: 1px solid var(--line); background: #fff; font: inherit; font-weight: 600; cursor: pointer; color: var(--ink); }
+  .seg button.on { border-color: var(--teal); background: var(--teal-soft); color: var(--evergreen); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .full { grid-column: 1 / -1; }
+  @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
+  label { display: block; font-size: 13px; font-weight: 600; color: var(--ink); margin-bottom: 4px; }
+  label .opt { font-weight: 400; color: var(--muted); }
+  .hint { font-size: 12.5px; color: var(--muted); margin: 3px 0 0; }
+  input, select, textarea { font: inherit; font-size: 14px; width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); }
+  input[type=file] { padding: 6px; }
+  input[type=checkbox], input[type=radio] { width: auto; accent-color: var(--teal); }
+  textarea { min-height: 90px; resize: vertical; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--teal); box-shadow: 0 0 0 3px rgba(0,122,98,.12); }
+  .either { border-left: 3px solid var(--teal); background: #f7faf8; padding: 10px 12px; border-radius: 6px; }
+  .either .or { font-size: 12px; color: var(--muted); margin: 6px 0; text-transform: uppercase; letter-spacing: .06em; }
+  .note { background: var(--amber-soft); border-left: 3px solid #c48a12; padding: 10px 12px; border-radius: 6px; font-size: 13.5px; }
+  .note.ok { background: var(--teal-soft); border-left-color: var(--teal); }
+  .hp { position: absolute; left: -9999px; }
+  button.primary { background: var(--teal); color: #fff; border: none; border-radius: 9px; padding: 12px 18px; font: inherit; font-weight: 600; cursor: pointer; width: 100%; }
+  button.primary:disabled { opacity: .6; cursor: wait; }
+  .msg { margin-top: 12px; font-size: 14px; }
+  .msg.err { color: var(--danger); } .msg.ok { color: var(--teal); }
+  .hidden { display: none !important; }
+  .done { text-align: center; padding: 30px 18px; }
+  .done h2 { font-size: 20px; color: var(--evergreen); }
+  a { color: var(--teal); }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="eyebrow">McKain Research Group · University of Alabama</div>
+  <h1>Request a letter or a review from Michael McKain</h1>
+  <p class="sub">Use this form instead of email so the request, the due date and your materials stay in one place.</p>
+</div></header>
+
+<main class="wrap">
+  <div id="signed-in" class="note ok hidden" style="margin-bottom:16px"></div>
+  <form id="f" class="" novalidate>
+    <div class="seg"><button type="button" id="k-letter" class="on">A letter of recommendation</button><button type="button" id="k-review">A review or read of something</button></div>
+    <input type="hidden" name="kind" id="kind" value="letter">
+    <input type="hidden" name="started_at" id="started_at">
+    <div class="hp" aria-hidden="true"><label>Website</label><input name="website" tabindex="-1" autocomplete="off"></div>
+
+    <div class="card" id="who">
+      <h2>About you</h2>
+      <div class="grid">
+        <div><label for="name">Your name</label><input id="name" name="name" autocomplete="name" required></div>
+        <div><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" required></div>
+        <div class="full"><label for="affiliation">Where you are now</label><input id="affiliation" name="affiliation" placeholder="School and program, or job"></div>
+        <div class="full"><label for="relationship">How you know Michael</label><textarea id="relationship" name="relationship" placeholder="e.g. BSC 450 Bioinformatics, Fall 2025 (grade A); undergraduate researcher in the lab 2024–25"></textarea><p class="hint">Courses taken (with semester), research you did with him, or other work together. The more specific, the better the letter.</p></div>
+      </div>
+    </div>
+
+    <div id="letter">
+      <div class="card">
+        <h2>The letter</h2>
+        <div class="grid">
+          <div class="full"><label for="recipient">What it's for</label><input id="recipient" name="recipient" placeholder="e.g. NSF GRFP; M.S. in Biology at Mississippi State; Medical College of Georgia"></div>
+          <div><label for="letter_kind">Kind</label><select id="letter_kind" name="letter_kind"><option value="grad_school">Graduate school</option><option value="med_school">Medical or professional school</option><option value="fellowship">Fellowship</option><option value="scholarship">Scholarship</option><option value="grant">Grant</option><option value="award">Award</option><option value="job">Job</option><option value="postdoc">Postdoc</option><option value="internship">Internship</option><option value="other">Other</option></select></div>
+          <div><label for="due_on_l">Letter due</label><input id="due_on_l" type="date"><p class="hint">The deadline for the letter itself, if it's earlier than the application.</p></div>
+          <div class="full"><label for="submit_how">How the letter gets submitted</label><input id="submit_how" name="submit_how" placeholder="e.g. Michael gets an emailed link from the portal; email to admissions@school.edu; upload to Interfolio"></div>
+          <div class="full"><label for="submit_link">Where it goes <span class="opt">(link or email address, if there is one)</span></label><input id="submit_link" name="submit_link" placeholder="https://… or someone@school.edu"></div>
+          <div class="full"><label for="about">What should the letter speak to?</label><textarea id="about" name="about" placeholder="What the program or award looks for, and what you'd like Michael to emphasize: your research, skills, coursework, character, leadership…"></textarea></div>
+          <div class="full"><label>The letter should mostly be about</label>
+            <label style="font-weight:400;display:inline-flex;gap:6px;margin-right:16px"><input type="radio" name="focus" value="research"> My research and skills</label>
+            <label style="font-weight:400;display:inline-flex;gap:6px;margin-right:16px"><input type="radio" name="focus" value="person"> Me as a person</label>
+            <label style="font-weight:400;display:inline-flex;gap:6px"><input type="radio" name="focus" value="both" checked> Both</label></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Your statement</h2>
+        <p class="hint" style="margin-top:-6px">Michael tailors each letter to what you're writing. Share your personal or research statement, or the write-up for the grant. A draft is fine. If it isn't written yet, describe what you'll say.</p>
+        <div class="either">
+          <label for="statement_link">Link to it <span class="opt">(Google Drive, Dropbox…; make sure Michael can open it)</span></label><input id="statement_link" name="statement_link" placeholder="https://drive.google.com/…">
+          <div class="or">or upload it</div><input type="file" name="file_statement" accept=".pdf,.doc,.docx">
+          <div class="or">or tell Michael what it will say</div><textarea name="statement" placeholder="The main points of your statement: your goals, the research you'll propose, why this program…"></textarea>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Your CV</h2>
+        <div id="cv-profile" class="note ok hidden" style="margin-bottom:10px"><label style="font-weight:400;display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="use_profile" name="use_profile" value="yes"> <span>Use the CV from my Progress &amp; Mentoring page. <span id="cv-profile-note"></span></span></label></div>
+        <div class="either" id="cv-either">
+          <label for="cv_link">Link to your CV</label><input id="cv_link" name="cv_link" placeholder="https://…">
+          <div class="or">or upload it</div><input type="file" name="file_cv" accept=".pdf,.doc,.docx">
+        </div>
+      </div>
+    </div>
+
+    <div id="review" class="hidden">
+      <div class="card">
+        <h2>What to review</h2>
+        <div class="grid">
+          <div><label for="review_type">What it is</label><select id="review_type" name="review_type"><option value="dissertation">Dissertation or chapter</option><option value="thesis">Thesis or chapter</option><option value="proposal">Research proposal</option><option value="grant">Grant or fellowship application</option><option value="manuscript">Manuscript</option><option value="other">Something else</option></select></div>
+          <div><label for="due_on_r">Feedback needed by</label><input id="due_on_r" type="date"></div>
+          <div class="full"><label for="doc_title">Title</label><input id="doc_title" name="doc_title"></div>
+          <div class="full either"><label for="doc_link">Link to it <span class="opt">(Google Drive, Overleaf…; make sure Michael can open and comment)</span></label><input id="doc_link" name="doc_link" placeholder="https://docs.google.com/…">
+            <div class="or">or upload it</div><input type="file" name="file_doc" accept=".pdf,.doc,.docx"></div>
+          <div class="full"><label for="feedback">What feedback do you want?</label><textarea id="feedback" name="feedback" placeholder="Big-picture comments, the methods, writing and clarity, a specific section, a final check…"></textarea></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Anything else</h2>
+      <div class="grid">
+        <div class="full"><label for="other_link">Other materials <span class="opt">(transcript, award description, guidelines)</span></label><input id="other_link" name="other_link" placeholder="https://…"><input type="file" name="file_other" accept=".pdf,.doc,.docx" style="margin-top:6px"></div>
+        <div class="full"><label for="notes">Notes <span class="opt">(optional)</span></label><textarea id="notes" name="notes" style="min-height:60px"></textarea></div>
+      </div>
+      <p class="hint">Files: PDF or Word, up to 15 MB each. Only Michael can see what you send.</p>
+    </div>
+    <input type="hidden" name="due_on" id="due_on">
+    <button class="primary" id="send" type="submit">Send the request</button>
+    <div class="msg" id="msg"></div>
+  </form>
+  <div id="done" class="card done hidden"><h2>Got it, thank you!</h2><p>Michael has your request. He'll be in touch if he needs anything else.</p><p id="back"></p></div>
+</main>
+
+<script>
+const SUPABASE_URL = "https://mzawzneyfuxlznukftua.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_oRMONDQM9onsQCZCZ9EKwQ_JDGuOlKB";
+const FN = SUPABASE_URL + "/functions/v1/pm-request";
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+const $ = id => document.getElementById(id);
+let token = null;
+$("started_at").value = Date.now();
+
+function setKind(k) {
+  $("kind").value = k;
+  $("k-letter").classList.toggle("on", k === "letter"); $("k-review").classList.toggle("on", k === "review");
+  $("letter").classList.toggle("hidden", k !== "letter"); $("review").classList.toggle("hidden", k !== "review");
+  history.replaceState(null, "", location.pathname + (k === "review" ? "?kind=review" : ""));
+}
+$("k-letter").onclick = () => setKind("letter"); $("k-review").onclick = () => setKind("review");
+if (new URLSearchParams(location.search).get("kind") === "review") setKind("review");
+$("use_profile").onchange = e => $("cv-either").style.opacity = e.target.checked ? ".45" : "1";
+
+// A signed-in lab member: skip the "about you" questions and offer their profile CV.
+(async () => {
+  try {
+    const { data } = await sb.auth.getSession(); if (!data.session) return;
+    const { data: p } = await sb.from("pm_people").select("name, email, degrees").eq("user_id", data.session.user.id).maybeSingle();
+    if (!p) return;
+    token = data.session.access_token;
+    $("signed-in").innerHTML = `Signed in as <b>${p.name.replace(/</g, "&lt;")}</b>. This request will show up on your Progress &amp; Mentoring page. <a href="./">Back to my page</a>`;
+    $("signed-in").classList.remove("hidden"); $("who").classList.add("hidden");
+    $("cv-profile").classList.remove("hidden");
+    const n = Array.isArray(p.degrees) ? p.degrees.length : 0;
+    $("cv-profile-note").textContent = n ? "Check that your CV tab is up to date first." : "Your page has no degrees listed yet, so add them (Profile tab) or attach your CV below.";
+    $("back").innerHTML = '<a href="./">Back to my page</a>';
+  } catch {}
+})();
+
+$("f").onsubmit = async e => {
+  e.preventDefault();
+  const k = $("kind").value, msg = $("msg"), btn = $("send");
+  $("due_on").value = k === "letter" ? $("due_on_l").value : $("due_on_r").value;
+  const fd = new FormData($("f"));
+  // only send the fields for the chosen kind
+  const drop = k === "letter" ? ["review_type", "doc_title", "doc_link", "feedback", "file_doc"] : ["recipient", "letter_kind", "submit_how", "submit_link", "about", "focus", "statement", "statement_link", "cv_link", "use_profile", "file_statement", "file_cv"];
+  drop.forEach(x => fd.delete(x));
+  if (token) ["name", "email", "affiliation", "relationship"].forEach(x => { if (!fd.get(x)) fd.delete(x); });
+  for (const [key, v] of [...fd.entries()]) if (v instanceof File && v.size > 15 * 1024 * 1024) { msg.className = "msg err"; msg.textContent = `${v.name} is larger than 15 MB. Share a link instead.`; return; }
+  btn.disabled = true; msg.className = "msg"; msg.textContent = "Sending…";
+  try {
+    const r = await fetch(FN, { method: "POST", headers: { apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: "Bearer " + (token || SUPABASE_PUBLISHABLE_KEY) }, body: fd });
+    const out = await r.json().catch(() => ({}));
+    if (!r.ok || !out.ok) throw new Error(out.error || "Something went wrong. Please try again.");
+    $("f").classList.add("hidden"); $("done").classList.remove("hidden");
+    if (out.warning) $("done").insertAdjacentHTML("beforeend", `<p class="note">${out.warning}</p>`);
+    window.scrollTo(0, 0);
+  } catch (err) { msg.className = "msg err"; msg.textContent = err.message; btn.disabled = false; }
+};
+</script>
+</body>
+</html>

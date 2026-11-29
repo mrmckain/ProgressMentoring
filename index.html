@@ -214,7 +214,7 @@ const SUPABASE_URL = "https://mzawzneyfuxlznukftua.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_oRMONDQM9onsQCZCZ9EKwQ_JDGuOlKB";
 
 let sb = null, currentUser = null, myName = "", isMentor = false;
-const D = { people: [], ms: [], courses: [], papers: [], items: [], updates: [], reviews: [], support: [], letters: [], notes: [], users: [], opps: [], memberships: [], todos: [], committees: [], cmeetings: [] };
+const D = { people: [], ms: [], courses: [], papers: [], items: [], updates: [], reviews: [], support: [], letters: [], notes: [], users: [], opps: [], memberships: [], todos: [], committees: [], cmeetings: [], requests: [] };
 let view = "everyone", personId = null, tab = "overview", cvMode = "cv";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────────────────────────
@@ -379,7 +379,7 @@ async function doLogout() { await sb.auth.signOut(); location.reload(); }
 // ── Data ──────────────────────────────────────────────────────────────────────────────────────────
 const TABLES = { people: ["pm_people", "person_id"], ms: ["pm_milestones", "milestone_id"], courses: ["pm_courses", "course_id"], papers: ["pm_papers", "paper_id"],
   items: ["pm_items", "item_id"], updates: ["pm_updates", "update_id"], reviews: ["pm_reviews", "review_id"], support: ["pm_support", "support_id"],
-  letters: ["pm_letters", "letter_id"], notes: ["pm_private_notes", "note_id"], memberships: ["pm_memberships", "membership_id"], todos: ["pm_todos", "todo_id"], committees: ["pm_committees", "committee_id"], cmeetings: ["pm_committee_meetings", "meeting_id"] };
+  letters: ["pm_letters", "letter_id"], notes: ["pm_private_notes", "note_id"], memberships: ["pm_memberships", "membership_id"], todos: ["pm_todos", "todo_id"], committees: ["pm_committees", "committee_id"], cmeetings: ["pm_committee_meetings", "meeting_id"], requests: ["pm_requests", "request_id"] };
 async function loadOne(k) { const { data, error } = await sb.from(TABLES[k][0]).select("*"); if (error) { toast("Could not load " + TABLES[k][0] + ": " + error.message, true); return; } D[k] = data || []; }
 async function loadAll() {
   const ks = Object.keys(TABLES).filter(k => !["notes", "todos", "committees", "cmeetings"].includes(k) || isMentor);
@@ -1026,7 +1026,8 @@ function renderSupport(p) {
   const ls = mine("letters").slice().sort((a, b) => (b.sent_on || b.due_on || b.created_at || "").localeCompare(a.sent_on || a.due_on || a.created_at || ""));
   const LST = { requested: ["warn", "requested"], writing: ["blue", "writing"], written: ["ok", "sent"], declined: ["", "declined"] };
   const OUT = { pending: "waiting to hear", awarded: "awarded", accepted: "accepted / hired", not_selected: "not selected", unknown: "unknown" };
-  return head(p, "Support & letters", "Money the lab has put toward you, your society memberships, and the letters Michael has written for you.", `<button class="primary" onclick="editRec('letters')">${isMentor ? "Log a letter" : "Request a letter"}</button>`) +
+  return head(p, "Support & letters", "Money the lab has put toward you, your society memberships, and the letters Michael has written for you.", (isMentor ? `<button class="primary" onclick="editRec('letters')">Log a letter</button>` : `<a href="request.html"><button class="primary">Request a letter</button></a><a href="request.html?kind=review"><button>Ask Michael to review something</button></a>`)) +
+    myRequestsCard(p) +
     `<div class="card"><div class="card-head"><h3>Letters from Michael</h3><span class="sub">${ls.filter(l => l.status === "written").length} sent</span></div><div class="table-wrap"><table><thead><tr><th>For</th><th>Kind</th><th>Status</th><th>Due</th><th>Sent</th><th>Outcome</th></tr></thead><tbody>
     ${ls.map(l => `<tr class="click" onclick="editRec('letters','${l.letter_id}')"><td><b>${esc(l.recipient)}</b>${l.focus ? `<div class="hint" style="margin:0"><b>About:</b> ${esc(FOCUS[l.focus])}${isMentor && l.status !== "written" ? " · " + esc(FOCUS_HINT[l.focus]) : ""}</div>` : ""}${l.how ? `<div class="hint" style="margin:0"><b>Sent by:</b> ${esc(l.how)}</div>` : ""}${l.link ? `<div class="hint" style="margin:0">${oppLink({ url: l.link }, "where it goes")}</div>` : ""}${l.purpose ? `<div class="hint" style="margin:0">${esc(l.purpose)}</div>` : ""}</td><td>${esc(FIELDS.letters.fields[1].o.find(o => o[0] === l.kind)?.[1] || "")}</td><td><span class="badge ${LST[l.status][0]}">${LST[l.status][1]}</span></td><td>${fmtD(l.due_on)}</td><td>${fmtD(l.sent_on)}</td><td>${esc(OUT[l.outcome] || "")}</td></tr>`).join("") || `<tr><td colspan="6" class="empty">No letters yet.</td></tr>`}
     </tbody></table></div></div>
@@ -1347,6 +1348,7 @@ function evalDue(r) { const h = pDate(r.held_on); return h.getMonth() >= 7 ? new
 function myTodo() {
   const out = [];
   D.letters.filter(l => l.status === "requested" || l.status === "writing").forEach(l => out.push({ due: pDate(l.due_on), kind: "Letter", what: `${l.recipient}${l.focus ? " · about " + FOCUS[l.focus].toLowerCase() : ""}`, who: whoOf(l), hint: l.how, act: `editLetterAny('${l.letter_id}')` }));
+  D.requests.filter(r => r.status === "new").forEach(r => out.push({ due: pDate(r.due_on), kind: "Request", what: `New ${r.kind === "letter" ? "letter" : "review"} request: ${r.kind === "letter" ? r.recipient : r.doc_title}`, who: r.person_id ? nameOf(r.person_id) : r.name, hint: "Accept or decline it", act: `viewRequest('${r.request_id}')` }));
   D.todos.filter(t => !t.done_on).forEach(t => out.push({ due: pDate(t.due_on), kind: "To do", what: t.title, who: whoOf(t), hint: t.notes, act: `editTodo('${t.todo_id}')`, done: `doneTodo('${t.todo_id}')` }));
   D.reviews.filter(r => pDate(r.held_on) >= TODAY && daysTo(r.held_on) <= 45).forEach(r => out.push({ due: pDate(r.held_on), kind: "Meeting", what: REVKIND[r.kind] + (r.notes ? " · " + r.notes : ""), who: nameOf(r.person_id), act: `openPerson('${r.person_id}');setTab('milestones')` }));
   D.cmeetings.filter(m => pDate(m.held_on) >= TODAY && daysTo(m.held_on) <= 45).forEach(m => { const c = D.committees.find(x => x.committee_id === m.committee_id); if (c) out.push({ due: pDate(m.held_on), kind: "Meeting", what: `${CM_KIND[m.kind]} (${COMROLE[c.role].toLowerCase()})${m.time_text ? " · " + m.time_text : ""}${m.location ? " · " + m.location : ""}`, who: c.student_name, act: `editCMeeting('${m.meeting_id}')` }); });
@@ -1373,7 +1375,8 @@ function renderMyList() {
   const people = new Set(thisYear.map(whoOf));
   const doneTodos = D.todos.filter(t => t.done_on && daysTo(t.done_on) >= -90).sort((a, b) => b.done_on.localeCompare(a.done_on));
   const badge = d => { if (!d) return `<span class="badge">no date</span>`; const n = daysTo(d); return `<span class="badge ${n < 0 ? "bad" : n <= 7 ? "warn" : "blue"}">${fmtD(d)}${n < 0 ? " · late" : n === 0 ? " · today" : n === 1 ? " · tomorrow" : n <= 30 ? " · " + n + " days" : ""}</span>`; };
-  return `<div class="page-head"><div><h2>My list</h2><p>What you're doing for people and what's coming up, across the lab and beyond it. Letters for anyone you write for, students or not, go here too.</p></div><div class="tools"><button onclick="editTodo()">Add a to-do</button><button class="primary" onclick="editLetterAny()">Log a letter</button></div></div>
+  return `<div class="page-head"><div><h2>My list</h2><p>What you're doing for people and what's coming up, across the lab and beyond it. Letters for anyone you write for, students or not, go here too.</p></div><div class="tools"><button onclick="editTodo()">Add a to-do</button><button onclick="copyText(REQ_URL)" title="${REQ_URL}">Copy request link</button><button class="primary" onclick="editLetterAny()">Log a letter</button></div></div>
+    ${requestsCard()}
     <div class="tiles"><div class="tile"><div class="k">To do</div><div class="v">${todo.length}</div><div class="s">${todo.filter(t => t.due && daysTo(t.due) <= 7).length} in the next week</div></div>
       <div class="tile"><div class="k">Letters in ${yr}</div><div class="v">${thisYear.length}</div><div class="s">for ${people.size} ${people.size === 1 ? "person" : "people"}</div></div>
       ${(() => { const sub = submitted(D.items).filter(i => (i.start_date || "").startsWith(yr)); return `<div class="tile click" style="cursor:pointer" onclick="showApplications('${yr}')" title="See the list"><div class="k">Applications in ${yr} →</div><div class="v">${sub.length}</div><div class="s">by ${(n => n + (n === 1 ? " lab member" : " lab members"))(new Set(sub.map(i => i.person_id)).size)} · ${sub.filter(i => i.status === "awarded").length} funded</div></div>`; })()}
@@ -1470,6 +1473,67 @@ function editCMeeting(id, committeeId) {
   }, "Save", { left: id ? `<button class="danger left" onclick="delCMeeting('${id}')">Delete</button>` : "" });
 }
 async function delCMeeting(id) { if (!confirm("Delete this meeting?")) return; await ok(sb.from("pm_committee_meetings").delete().eq("meeting_id", id)); await loadOne("cmeetings"); closeModal(); render(); }
+
+// Requests (letters and reviews) ------------------------------------------------------------------------
+const REQ_URL = "https://mckainlab.org/ProgressMentoring/request.html";
+const REVTYPE = { dissertation: "Dissertation", thesis: "Thesis", proposal: "Research proposal", grant: "Grant or fellowship", manuscript: "Manuscript", other: "Other" };
+const REQST = { new: ["warn", "new"], accepted: ["blue", "accepted"], declined: ["", "declined"], done: ["ok", "done"] };
+const reqWho = r => r.person_id ? nameOf(r.person_id) : r.name;
+const reqWhat = r => r.kind === "letter" ? `Letter: ${r.recipient || ""}` : `Review: ${REVTYPE[r.review_type] || ""}, ${r.doc_title || ""}`;
+function requestsCard() {
+  const open = D.requests.filter(r => r.status === "new" || r.status === "accepted").sort((a, b) => (a.due_on || "9999").localeCompare(b.due_on || "9999"));
+  const recent = D.requests.filter(r => !open.includes(r)).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5);
+  const row = r => { const d = r.due_on ? daysTo(r.due_on) : null; return `<tr class="click" onclick="viewRequest('${r.request_id}')"><td style="width:150px">${r.due_on ? `<span class="badge ${d < 0 ? "bad" : d <= 7 ? "warn" : "blue"}">due ${fmtD(r.due_on)}</span>` : "—"}</td><td><b>${esc(reqWho(r))}</b>${r.person_id ? ' <span class="badge blue">lab</span>' : ""}<div class="hint" style="margin:0">${esc(reqWhat(r))}</div></td><td class="num"><span class="badge ${REQST[r.status][0]}">${REQST[r.status][1]}</span><div class="hint" style="margin:0">sent ${fmtD(r.created_at)}</div></td></tr>`; };
+  return `<div class="card"><div class="card-head"><h3>Requests</h3><span class="sub">Letter and review requests from your students and from anyone with the link</span></div><div class="table-wrap"><table><tbody>
+    ${open.map(row).join("") || `<tr><td class="empty">No open requests. Share the request link (button above) when someone asks for a letter or a read.</td></tr>`}
+    ${recent.length ? `<tr class="group"><td colspan="3">Recently closed</td></tr>${recent.map(row).join("")}` : ""}</tbody></table></div></div>`;
+}
+function myRequestsCard(p) {
+  const l = D.requests.filter(r => r.person_id === p.person_id).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  if (!l.length) return "";
+  const LBL = { new: "sent to Michael", accepted: "Michael is on it", declined: "declined", done: "done" };
+  return `<div class="card"><div class="card-head"><h3>Your requests to Michael</h3></div><div class="table-wrap"><table><tbody>${l.map(r => `<tr><td style="width:120px">${fmtD(r.created_at)}</td><td>${esc(reqWhat(r))}${r.due_on ? `<div class="hint" style="margin:0">due ${fmtD(r.due_on)}</div>` : ""}</td><td class="num"><span class="badge ${REQST[r.status][0]}">${LBL[r.status]}</span></td></tr>`).join("")}</tbody></table></div></div>`;
+}
+async function viewRequest(id) {
+  const r = D.requests.find(x => x.request_id === id); if (!r) return;
+  const L = (label, v, isLink) => v ? `<tr><td style="width:190px;color:var(--muted);vertical-align:top">${label}</td><td style="white-space:pre-wrap">${isLink ? linkify(v) : esc(v)}</td></tr>` : "";
+  const files = Array.isArray(r.files) ? r.files : [];
+  const body = `<div class="table-wrap"><table><tbody>
+    ${L("From", `${reqWho(r)} <${r.email}>`)}${L("Where they are", r.affiliation)}${L("How they know you", r.relationship)}
+    ${r.kind === "letter" ? L("For", r.recipient) + L("Kind", (LKIND_LABEL || {})[r.letter_kind]) + L("Letter due", fmtD(r.due_on)) + L("How it's submitted", r.submit_how) + L("Where it goes", r.submit_link, true) + L("What to speak to", r.about) + L("Focus", r.focus && FOCUS[r.focus]) + L("Their statement", r.statement) + L("Statement link", r.statement_link, true) + L("CV", r.use_profile ? "Use their Progress & Mentoring CV (CV tab)" : r.cv_link, !r.use_profile)
+      : L("What", REVTYPE[r.review_type]) + L("Title", r.doc_title) + L("Feedback needed by", fmtD(r.due_on)) + L("Link", r.doc_link, true) + L("Feedback they want", r.feedback)}
+    ${L("Other materials", r.other_link, true)}${L("Notes", r.notes)}
+    ${files.length ? `<tr><td style="color:var(--muted)">Files</td><td id="req-files">${files.map(f => `${esc(f.label)}: ${esc(f.name)} <span class="hint">(loading link…)</span>`).join("<br>")}</td></tr>` : ""}
+    ${L("Sent", new Date(r.created_at).toLocaleString())}</tbody></table></div>
+    <div class="field" style="margin-top:12px"><label>Your notes (only you see these)</label><textarea id="rq-notes">${esc(r.mentor_notes || "")}</textarea></div>
+    <p class="hint">${r.status === "new" ? `Accepting adds it to ${r.kind === "letter" ? "your letters (as “writing”)" : "your to-do list"} with the due date. Reply to them by email if you need more.` : r.letter_id ? "It's on your letters list." : r.todo_id ? "It's on your to-do list." : ""}</p>`;
+  const left = `${r.status === "new" ? `<button class="danger left" onclick="decideRequest('${id}','declined')">Decline</button>` : ""}${r.status !== "done" ? `<button class="left" onclick="decideRequest('${id}','done')" style="margin-left:6px">Mark done</button>` : ""}`;
+  modal(`${r.kind === "letter" ? "Letter" : "Review"} request from ${reqWho(r)}`, body, r.status === "new" ? () => acceptRequest(id) : async () => { await saveReqNotes(id); closeModal(); render(); }, r.status === "new" ? "Accept" : "Save notes", { wide: true, left });
+  if (files.length) {
+    const links = await Promise.all(files.map(async f => { const { data } = await sb.storage.from("pm-requests").createSignedUrl(f.path, 3600); return data?.signedUrl ? `<a href="${esc(data.signedUrl)}" target="_blank" rel="noopener">${esc(f.label)}: ${esc(f.name)} ↗</a>` : `${esc(f.label)}: ${esc(f.name)} (couldn't open)`; }));
+    const el = document.getElementById("req-files"); if (el) el.innerHTML = links.join("<br>");
+  }
+}
+const linkify = v => { const t = String(v); if (/^https?:\/\//i.test(t)) return `<a href="${esc(t)}" target="_blank" rel="noopener">${esc(t)} ↗</a>`; if (/^[^\s@]+@[^\s@]+$/.test(t)) return `<a href="mailto:${esc(t)}">${esc(t)}</a>`; return esc(t); };
+async function saveReqNotes(id) { await ok(sb.from("pm_requests").update({ mentor_notes: val("rq-notes") }).eq("request_id", id)); await loadOne("requests"); }
+async function acceptRequest(id) {
+  const r = D.requests.find(x => x.request_id === id); const who = r.person_id ? { person_id: r.person_id, for_name: null } : { person_id: null, for_name: r.name };
+  const upd = { status: "accepted", decided_at: new Date().toISOString(), mentor_notes: val("rq-notes") };
+  if (r.kind === "letter") {
+    const { data } = await ok(sb.from("pm_letters").insert({ ...who, kind: r.letter_kind || "other", recipient: r.recipient, status: "writing", due_on: r.due_on, how: r.submit_how, link: r.submit_link, focus: r.focus, purpose: r.about, notes: `From their request on ${fmtD(r.created_at)}. Their materials are in the request on My list.` }).select().single());
+    upd.letter_id = data.letter_id;
+  } else {
+    const { data } = await ok(sb.from("pm_todos").insert({ ...who, title: `Review ${(REVTYPE[r.review_type] || "").toLowerCase()}: ${r.doc_title}`, due_on: r.due_on, notes: [r.doc_link || "File attached to the request", "Feedback wanted: " + r.feedback].join("\n") }).select().single());
+    upd.todo_id = data.todo_id;
+  }
+  await ok(sb.from("pm_requests").update(upd).eq("request_id", id));
+  await Promise.all(["requests", "letters", "todos"].map(loadOne)); closeModal(); render(); toast("Accepted");
+}
+async function decideRequest(id, status) {
+  if (status === "declined" && !confirm("Decline this request? (They aren't emailed; let them know yourself.)")) return;
+  await ok(sb.from("pm_requests").update({ status, decided_at: new Date().toISOString(), mentor_notes: val("rq-notes") }).eq("request_id", id));
+  await loadOne("requests"); closeModal(); render(); toast(status === "done" ? "Marked done" : "Declined");
+}
 
 // Private notes --------------------------------------------------------------------------------------------
 function renderNotes(p) {
