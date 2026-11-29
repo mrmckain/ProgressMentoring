@@ -1357,6 +1357,15 @@ function myTodo() {
   if (ren.length) out.push({ due: pDate(ren.map(m => m.expires_on).sort()[0]), kind: "Renew", what: `${ren.length} lab-paid society membership${ren.length > 1 ? "s" : ""} (${[...new Set(ren.map(m => m.society))].join(", ")})`, who: [...new Set(ren.map(m => nameOf(m.person_id)))].join(", "), act: `goEveryone()` });
   return out.sort((a, b) => (a.due ? a.due.getTime() : 9e15) - (b.due ? b.due.getTime() : 9e15));
 }
+function showApplications(yr) {
+  const ST = { applied: ["blue", "waiting to hear"], awarded: ["ok", "funded"], declined: ["", "not funded"] };
+  const l = submitted(D.items).filter(i => (i.start_date || "").startsWith(yr)).sort((a, b) => (b.start_date || "").localeCompare(a.start_date || "") || nameOf(a.person_id).localeCompare(nameOf(b.person_id)));
+  const undated = submitted(D.items).filter(i => !i.start_date);
+  const row = i => `<tr class="click" onclick="closeModal();openPerson('${i.person_id}');setTab('activities')"><td style="width:100px">${fmtD(i.start_date) || "—"}</td><td><b>${esc(nameOf(i.person_id))}</b></td><td>${esc(i.title)}${i.org ? `<div class="hint" style="margin:0">${esc(i.org)}</div>` : ""}</td><td class="num"><span class="badge ${ST[i.status][0]}">${ST[i.status][1]}</span>${i.amount && i.status === "awarded" ? `<div class="hint" style="margin:0">${money(i.amount)}</div>` : ""}</td></tr>`;
+  modal(`Applications in ${yr}`, `<p class="hint" style="margin-top:0">${l.length} submitted by ${(n => n + (n === 1 ? " lab member" : " lab members"))(new Set(l.map(i => i.person_id)).size)}; ${l.filter(i => i.status === "awarded").length} funded so far. Click one to open that person's list.</p>
+    <div class="table-wrap"><table><tbody>${l.map(row).join("") || `<tr><td class="empty">None recorded yet.</td></tr>`}</tbody></table></div>
+    ${undated.length ? `<h4 style="margin:16px 0 6px;color:var(--evergreen)">Without a date</h4><div class="table-wrap"><table><tbody>${undated.map(row).join("")}</tbody></table></div>` : ""}`, null, null, { wide: true });
+}
 function renderMyList() {
   const todo = myTodo();
   const written = D.letters.filter(l => l.status === "written").sort((a, b) => (b.sent_on || "0").localeCompare(a.sent_on || "0"));
@@ -1367,7 +1376,7 @@ function renderMyList() {
   return `<div class="page-head"><div><h2>My list</h2><p>What you're doing for people and what's coming up, across the lab and beyond it. Letters for anyone you write for, students or not, go here too.</p></div><div class="tools"><button onclick="editTodo()">Add a to-do</button><button class="primary" onclick="editLetterAny()">Log a letter</button></div></div>
     <div class="tiles"><div class="tile"><div class="k">To do</div><div class="v">${todo.length}</div><div class="s">${todo.filter(t => t.due && daysTo(t.due) <= 7).length} in the next week</div></div>
       <div class="tile"><div class="k">Letters in ${yr}</div><div class="v">${thisYear.length}</div><div class="s">for ${people.size} ${people.size === 1 ? "person" : "people"}</div></div>
-      ${(() => { const sub = submitted(D.items).filter(i => (i.start_date || "").startsWith(yr)); return `<div class="tile"><div class="k">Applications in ${yr}</div><div class="v">${sub.length}</div><div class="s">by ${new Set(sub.map(i => i.person_id)).size} lab members · ${sub.filter(i => i.status === "awarded").length} funded</div></div>`; })()}
+      ${(() => { const sub = submitted(D.items).filter(i => (i.start_date || "").startsWith(yr)); return `<div class="tile click" style="cursor:pointer" onclick="showApplications('${yr}')" title="See the list"><div class="k">Applications in ${yr} →</div><div class="v">${sub.length}</div><div class="s">by ${(n => n + (n === 1 ? " lab member" : " lab members"))(new Set(sub.map(i => i.person_id)).size)} · ${sub.filter(i => i.status === "awarded").length} funded</div></div>`; })()}
       ${(() => { const all = allMyCommittees().filter(c => c.status === "active"); return `<div class="tile"><div class="k">Committees</div><div class="v">${all.length}</div><div class="s">${all.filter(c => c.role === "chair" || c.role === "co_chair").length} as chair or co-chair</div></div>`; })()}
       <div class="tile"><div class="k">Letters owed</div><div class="v">${D.letters.filter(l => l.status === "requested" || l.status === "writing").length}</div><div class="s">requested or in progress</div></div></div>
     <div class="card"><div class="card-head"><h3>To do</h3><span class="sub">Letters, meetings, evaluations, sign-offs and renewals, by date</span></div><div class="table-wrap"><table><tbody>
