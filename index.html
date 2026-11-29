@@ -428,14 +428,13 @@ const FORMS = "https://bsc.ua.edu/forms-for-graduate-students/";
 function steps(p) {
   const out = [], add = (key, title, due, extra = {}) => out.push({ key, title, due, ...extra });
   const grad = gradDate(p), fsr = fsrDate(p), gs = gradSemStart(p), defense = pDate(p.expected_defense);
-  const revDone = a => () => { const lo = new Date(reviewDate(p, a).getFullYear(), 7, 1), hi = new Date(lo.getFullYear() + 1, 5, 30); const r = mine("reviews").filter(r => r.kind === "annual" && pDate(r.held_on) >= lo && pDate(r.held_on) <= hi).sort((a, b) => a.held_on < b.held_on ? -1 : 1)[0]; return r && r.held_on; };
-  const fsrDone = () => mine("reviews").find(r => r.kind === "first_semester")?.held_on;
+  const revDone = a => () => { const lo = new Date(reviewDate(p, a).getFullYear(), 7, 1), hi = new Date(lo.getFullYear() + 1, 5, 30); const r = mine("reviews").filter(r => r.kind === "annual" && pDate(r.held_on) <= TODAY && pDate(r.held_on) >= lo && pDate(r.held_on) <= hi).sort((a, b) => a.held_on < b.held_on ? -1 : 1)[0]; return r && r.held_on; };
+  const fsrDone = () => mine("reviews").find(r => r.kind === "first_semester" && pDate(r.held_on) <= TODAY)?.held_on;
   const annualReviews = (from) => { if (!grad || !firstSem(p)) return; for (let a = from; a < 12; a++) { const d = reviewDate(p, a); if (d > grad) break; add(`review_y${a}`, `Annual review, year ${a}`, d, { note: "Before Dec 15 with your committee, with a short presentation. Michael's written evaluation goes to the Chair by Jan 10. A Fail, or two Probationary Passes in any two years, means dismissal from the program.", auto: revDone(a), review: true }); } };
   if (p.position === "phd") {
     const etd = gsDate(p, "etd"), apply = gsDate(p, "apply"), conc = gsDate(p, "concession"), applyDue = apply || (gs && addDays(gs, 7));
     const prelims = semEnd(sem(p, 5)), defDue = defense || (grad && minDate(addDays(grad, -56), etd && addDays(etd, -14)));
-    add("rotations", "Research rotations", fsr, { optional: true });
-    add("mentor", "Research mentor chosen", fsr);
+    add("mentor", "Research mentor chosen", fsr, { auto: () => p.lab_start && pDate(p.lab_start) <= TODAY ? p.lab_start : null });
     add("committee", "Ph.D. advisory committee chosen", fsr, { form: "Appointment or Change of Committee (Graduate School portal)", note: "At least 5 members, all Graduate Faculty, most in BSC, no more than 2 from outside the department." });
     add("pos_committee", "Plan of Study given to the advisory committee", fsr);
     add("bsc505", "BSC 505 Intro to Graduate Studies", semEnd(sem(p, 2)), { optional: p.entered_with === "masters", note: p.entered_with === "masters" ? "Can be waived with your advisor's OK because you entered with a master's." : "Required in your first year.", auto: () => firstCourse("BSC 505") });
@@ -458,8 +457,7 @@ function steps(p) {
   } else if (isMS(p)) {
     const plan2 = p.position === "ms_plan2", etd = gsDate(p, "etd"), nte = gsDate(p, "nonthesis_exam"), apply = gsDate(p, "apply"), conc = gsDate(p, "concession"), applyDue = apply || (gs && addDays(gs, 7));
     const exam = defense || (grad && (plan2 ? minDate(addDays(grad, -28), nte && addDays(nte, -7)) : minDate(addDays(grad, -56), etd && addDays(etd, -14))));
-    add("rotations", "Research rotations", fsr, { optional: true });
-    add("mentor", "Research mentor chosen", fsr);
+    add("mentor", "Research mentor chosen", fsr, { auto: () => p.lab_start && pDate(p.lab_start) <= TODAY ? p.lab_start : null });
     add("committee", "M.S. advisory committee chosen", fsr, { form: plan2 ? "Appointment of Master's Plan II Committee (department office)" : "Appointment or Change of Master's Thesis Committee", note: plan2 ? "At least 3 Graduate Faculty members." : "At least 3 Graduate Faculty members, exactly one from outside the department." });
     add("bsc505", "BSC 505 Intro to Graduate Studies", semEnd(sem(p, 2)), { note: "Required in your first year.", auto: () => firstCourse("BSC 505") });
     add("fsr", "First-semester review (first annual evaluation)", fsr, { note: "By Jan 31 for fall starts (June 30 for spring). Michael sends a written evaluation to the Chair.", auto: fsrDone, review: true });
@@ -653,12 +651,24 @@ function renderEveryone() {
   });
   personId = null;
   return head(null, "Everyone", "Each lab member's progress at a glance. Click someone to open their page. They see only their own page; you see everyone's.", `<button class="primary" onclick="editPerson()">Add a person</button>`) +
-    (reqs.length ? `<div class="callout">Letter requests waiting: ${reqs.map(l => `<a onclick="openPerson('${l.person_id}');setTab('support')">${esc(nameOf(l.person_id))}: ${esc(l.recipient)}${l.due_on ? " (due " + fmtD(l.due_on) + ")" : ""}</a>`).join(" · ")}</div>` : "") +
+    (reqs.length ? `<div class="card"><div class="card-head"><h3>Letters you owe</h3><span class="sub">${reqs.length} waiting</span></div><div class="table-wrap"><table><thead><tr><th>Due</th><th>For</th><th>About</th><th>How it's sent</th></tr></thead><tbody>${reqs.slice().sort((a, b) => (a.due_on || "9999").localeCompare(b.due_on || "9999")).map(l => { const d = l.due_on ? daysTo(l.due_on) : null;
+      return `<tr class="click" onclick="openPerson('${l.person_id}');setTab('support')"><td>${l.due_on ? `<span class="badge ${d < 0 ? "bad" : d <= 14 ? "warn" : "blue"}">${fmtD(l.due_on)}${d != null && d >= 0 && d <= 60 ? " · " + d + " days" : d < 0 ? " · late" : ""}</span>` : "—"}</td><td><b>${esc(nameOf(l.person_id))}</b>: ${esc(l.recipient)}${l.status === "writing" ? ' <span class="badge blue">writing</span>' : ""}</td><td>${l.focus ? esc(FOCUS[l.focus]) : "—"}</td><td class="hint" style="margin:0">${esc(l.how || "")}${l.link ? ` <a href="${esc(l.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">link ↗</a>` : ""}</td></tr>`; }).join("")}</tbody></table></div></div>` : "") +
     (unreplied.length ? `<div class="callout info">New updates without a reply: ${[...new Set(unreplied.map(u => u.person_id))].map(id => `<a onclick="openPerson('${id}');setTab('updates')">${esc(nameOf(id))}</a>`).join(" · ")}</div>` : "") +
-    comingUpAll() +
+    meetingsAll() + comingUpAll() +
     `<div class="card"><div class="table-wrap"><table><thead><tr><th>Person</th><th>Progress</th><th>Next deadline</th><th>Status</th><th>Time limit</th><th>Last update</th></tr></thead><tbody>${rows || `<tr><td colspan="6" class="empty">No one yet. Add a person to start.</td></tr>`}</tbody></table></div></div>`;
 }
 const nameOf = id => D.people.find(p => p.person_id === id)?.name || "";
+
+const REVKIND = { first_semester: "First-semester review", annual: "Committee meeting / annual review", follow_up: "Follow-up meeting", check_in: "Check-in" };
+function upcomingMeetings(p) {
+  const l = mine("reviews").filter(r => pDate(r.held_on) >= TODAY).sort((a, b) => a.held_on < b.held_on ? -1 : 1);
+  return l.map(r => { const d = daysTo(r.held_on); return `<div class="callout info"><b>${esc(REVKIND[r.kind])}</b> ${d === 0 ? "today" : d === 1 ? "tomorrow" : "in " + d + " days"}, ${fmtD(r.held_on)}.${r.notes ? " " + esc(r.notes) : ""}</div>`; }).join("");
+}
+function meetingsAll() {
+  const l = D.reviews.filter(r => pDate(r.held_on) >= TODAY && daysTo(r.held_on) <= 45).sort((a, b) => a.held_on < b.held_on ? -1 : 1);
+  if (!l.length) return "";
+  return `<div class="card"><div class="card-head"><h3>Committee meetings coming up</h3></div><div class="table-wrap"><table><tbody>${l.map(r => { const d = daysTo(r.held_on); return `<tr class="click" onclick="openPerson('${r.person_id}');setTab('milestones')"><td style="width:170px"><span class="badge ${d <= 7 ? "warn" : "blue"}">${fmtD(r.held_on)} · ${d === 0 ? "today" : d === 1 ? "tomorrow" : d + " days"}</span></td><td><b>${esc(nameOf(r.person_id))}</b>: ${esc(REVKIND[r.kind])}${r.notes ? `<div class="hint" style="margin:0">${esc(r.notes)}</div>` : ""}</td></tr>`; }).join("")}</tbody></table></div></div>`;
+}
 
 // Overview -------------------------------------------------------------------------------------------
 function gaugeSVG(pct) {
@@ -711,6 +721,8 @@ function renderOverview(p) {
     <div>${timelineHTML(p, st)}</div>
   </div></div>
   ${alertsFor(p, st)}
+  ${isGrad(p) && (!Array.isArray(p.committee) || p.committee.length < 2) ? `<div class="callout info no-print">Who's on your committee? Add them once and Michael won't have to ask. <button class="sm primary" onclick="editCommittee()">Add committee members</button></div>` : ""}
+  ${upcomingMeetings(p)}
   <div class="tiles">
     ${isGrad(p) && cur ? `<div class="tile"><div class="k">Semester</div><div class="v">${cur}</div><div class="s">${termName(sem(p, cur).t, sem(p, cur).y)}</div></div>` : ""}
     ${credit}
@@ -757,9 +769,9 @@ function renderMilestones(p) {
   return head(p, "Milestones", `${esc(POS[p.position])}${isGrad(p) ? " · from the 2026–27 BSC Graduate Student Toolkit and timeline checklist. Deadlines are worked out from the semester you entered; Michael can move one if a different date was agreed." : ""} Click a step to record when it was done.`,
     (isMentor ? `<button onclick="addCustomMilestone()">Add a milestone</button>` : "") + `<a href="${FORMS}" target="_blank" rel="noopener"><button>BSC forms</button></a>`) +
     `<div class="card"><div class="table-wrap"><table><thead><tr><th></th><th>Step</th><th class="num">Due</th><th>Status</th></tr></thead><tbody>${rows || `<tr><td colspan="4" class="empty">${isGrad(p) ? "Add the semester you entered the program on the Profile tab to see your milestones." : "No milestones yet."}</td></tr>`}</tbody></table></div></div>
-    <div class="card"><div class="card-head"><h3>${isGrad(p) ? "Annual reviews" : "Reviews and check-ins"}</h3>${isMentor ? `<button class="sm" onclick="editRec('reviews')">Record a review</button>` : ""}</div>
+    <div class="card"><div class="card-head"><h3>${isGrad(p) ? "Committee meetings and annual reviews" : "Reviews and check-ins"}</h3><button class="sm" onclick="editRec('reviews')">${isMentor ? "Add a meeting or review" : "Add a committee meeting"}</button></div>
     <div class="table-wrap"><table><thead><tr><th>Date</th><th>Kind</th><th>Result</th><th>Evaluation sent</th><th>Notes</th></tr></thead><tbody>
-    ${revs.map(r => `<tr class="${isMentor ? "click" : ""}" ${isMentor ? `onclick="editRec('reviews','${r.review_id}')"` : ""}><td>${fmtD(r.held_on)}</td><td>${esc({ first_semester: "First-semester review", annual: "Annual review", follow_up: "Follow-up", check_in: "Check-in" }[r.kind])}</td><td>${r.result ? `<span class="badge ${RES[r.result][0]}">${RES[r.result][1]}</span>` : ""}</td><td>${fmtD(r.report_sent_on)}</td><td>${esc(r.notes || "")}</td></tr>`).join("") || `<tr><td colspan="5" class="empty">No reviews recorded yet.</td></tr>`}</tbody></table></div></div>`;
+    ${revs.map(r => { const can = isMentor || !r.result; return `<tr class="${can ? "click" : ""}" ${can ? `onclick="editRec('reviews','${r.review_id}')"` : ""}><td>${fmtD(r.held_on)}${pDate(r.held_on) > TODAY ? ' <span class="badge blue">upcoming</span>' : ""}</td><td>${esc(REVKIND[r.kind])}</td><td>${r.result ? `<span class="badge ${RES[r.result][0]}">${RES[r.result][1]}</span>` : ""}</td><td>${fmtD(r.report_sent_on)}</td><td>${esc(r.notes || "")}</td></tr>`; }).join("") || `<tr><td colspan="5" class="empty">No meetings or reviews yet. Add your next committee meeting when it's scheduled.</td></tr>`}</tbody></table></div></div>`;
 }
 function editMilestone(key) {
   const p = P(), s = steps(p).find(x => x.key === key); if (!s) return;
@@ -847,9 +859,9 @@ const FIELDS = {
     { k: "start_date", l: "Date (or start)", t: "date" }, { k: "end_date", l: "End date", t: "date" }, { k: "amount", l: "Amount ($)", t: "number" },
     { k: "location", l: "Location" }, { k: "url", l: "Link" }, { k: "notes", l: "Notes", t: "area", full: true }] },
   reviews: { title: "Review", fields: [
-    { k: "kind", l: "Kind", t: "select", o: [["annual", "Annual review"], ["first_semester", "First-semester review"], ["follow_up", "Follow-up meeting"], ["check_in", "Check-in"]], def: "annual" },
-    { k: "held_on", l: "Date held", t: "date", req: true }, { k: "result", l: "Result", t: "select", o: [["", "—"], ["pass", "Pass"], ["probationary", "Probationary pass"], ["fail", "Fail"]] },
-    { k: "report_sent_on", l: "Written evaluation sent to the Chair", t: "date" }, { k: "notes", l: "Notes (visible to them)", t: "area", full: true }] },
+    { k: "kind", l: "Kind", t: "select", o: [["annual", "Committee meeting / annual review"], ["first_semester", "First-semester review"], ["follow_up", "Follow-up meeting"], ["check_in", "Check-in"]], def: "annual" },
+    { k: "held_on", l: "Date (held or scheduled)", t: "date", req: true }, { k: "result", l: "Result", t: "select", o: [["", "—"], ["pass", "Pass"], ["probationary", "Probationary pass"], ["fail", "Fail"]], mentor: true },
+    { k: "report_sent_on", l: "Written evaluation sent to the Chair", t: "date", mentor: true }, { k: "notes", l: "Notes (time, room, what to present…)", t: "area", full: true }] },
   support: { title: "Lab support", fields: [
     { k: "kind", l: "Kind", t: "select", o: [["travel", "Travel"], ["registration", "Registration"], ["stipend", "Stipend"], ["summer", "Summer support"], ["tuition", "Tuition"], ["supplies", "Supplies"], ["equipment", "Equipment"], ["publication_fee", "Publication fee"], ["other", "Other"]], def: "travel" },
     { k: "purpose", l: "What for", req: true, full: true, ph: "Botany 2026, Portland" }, { k: "amount", l: "Amount ($)", t: "number" }, { k: "given_on", l: "Date", t: "date" },
@@ -859,7 +871,8 @@ const FIELDS = {
     { k: "status", l: "Status", t: "select", o: [["requested", "Requested"], ["writing", "Writing"], ["written", "Written and sent"], ["declined", "Declined"]], def: "written", mentor: true },
     { k: "due_on", l: "Due", t: "date" }, { k: "sent_on", l: "Sent", t: "date", mentor: true },
     { k: "outcome", l: "Outcome", t: "select", o: [["", "—"], ["pending", "Waiting to hear"], ["awarded", "Awarded"], ["accepted", "Accepted / hired"], ["not_selected", "Not selected"], ["unknown", "Don't know"]] },
-    { k: "link", l: "Where to submit (link)", full: true }, { k: "purpose", l: "What it's for and what to stress", t: "area", full: true }, { k: "notes", l: "Notes", t: "area", full: true }] },
+    { k: "focus", l: "What the letter should be about", t: "select", o: [["", "—"], ["research", "Their research"], ["person", "Them as a person"], ["both", "Both"]] },
+    { k: "how", l: "How it's sent (emailed link, portal…)", full: true }, { k: "link", l: "Link", full: true }, { k: "purpose", l: "What it's for and what to stress", t: "area", full: true }, { k: "notes", l: "Notes", t: "area", full: true }] },
 };
 function fieldHTML(f, v) {
   const id = "f-" + f.k, cls = f.full ? ' class="full"' : "";
@@ -935,7 +948,7 @@ function renderSupport(p) {
   const OUT = { pending: "waiting to hear", awarded: "awarded", accepted: "accepted / hired", not_selected: "not selected", unknown: "unknown" };
   return head(p, "Support & letters", "Money the lab has put toward you, and the letters Michael has written for you.", `<button class="primary" onclick="editRec('letters')">${isMentor ? "Log a letter" : "Request a letter"}</button>`) +
     `<div class="card"><div class="card-head"><h3>Letters from Michael</h3><span class="sub">${ls.filter(l => l.status === "written").length} sent</span></div><div class="table-wrap"><table><thead><tr><th>For</th><th>Kind</th><th>Status</th><th>Due</th><th>Sent</th><th>Outcome</th></tr></thead><tbody>
-    ${ls.map(l => `<tr class="click" onclick="editRec('letters','${l.letter_id}')"><td><b>${esc(l.recipient)}</b>${l.purpose ? `<div class="hint" style="margin:0">${esc(l.purpose)}</div>` : ""}</td><td>${esc(FIELDS.letters.fields[1].o.find(o => o[0] === l.kind)?.[1] || "")}</td><td><span class="badge ${LST[l.status][0]}">${LST[l.status][1]}</span></td><td>${fmtD(l.due_on)}</td><td>${fmtD(l.sent_on)}</td><td>${esc(OUT[l.outcome] || "")}</td></tr>`).join("") || `<tr><td colspan="6" class="empty">No letters yet.</td></tr>`}
+    ${ls.map(l => `<tr class="click" onclick="editRec('letters','${l.letter_id}')"><td><b>${esc(l.recipient)}</b>${l.focus ? `<div class="hint" style="margin:0"><b>About:</b> ${esc(FOCUS[l.focus])}${isMentor && l.status !== "written" ? " · " + esc(FOCUS_HINT[l.focus]) : ""}</div>` : ""}${l.how ? `<div class="hint" style="margin:0"><b>Sent by:</b> ${esc(l.how)}</div>` : ""}${l.purpose ? `<div class="hint" style="margin:0">${esc(l.purpose)}</div>` : ""}</td><td>${esc(FIELDS.letters.fields[1].o.find(o => o[0] === l.kind)?.[1] || "")}</td><td><span class="badge ${LST[l.status][0]}">${LST[l.status][1]}</span></td><td>${fmtD(l.due_on)}</td><td>${fmtD(l.sent_on)}</td><td>${esc(OUT[l.outcome] || "")}</td></tr>`).join("") || `<tr><td colspan="6" class="empty">No letters yet.</td></tr>`}
     </tbody></table></div></div>
     <div class="card"><div class="card-head"><h3>Lab support</h3><div class="tools"><span class="sub">${money(total) || "$0"} total</span>${isMentor ? `<button class="sm" onclick="editRec('support')">Add</button>` : ""}</div></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>What for</th><th>Kind</th><th>From</th><th class="num">Amount</th></tr></thead><tbody>
     ${sp.map(x => `<tr class="${isMentor ? "click" : ""}" ${isMentor ? `onclick="editRec('support','${x.support_id}')"` : ""}><td>${fmtD(x.given_on)}</td><td>${esc(x.purpose)}${x.notes ? `<div class="hint" style="margin:0">${esc(x.notes)}</div>` : ""}</td><td>${esc(FIELDS.support.fields[0].o.find(o => o[0] === x.kind)?.[1] || "")}</td><td>${esc(x.source || "")}</td><td class="num">${money(x.amount)}</td></tr>`).join("") || `<tr><td colspan="5" class="empty">Nothing recorded yet.</td></tr>`}
@@ -990,7 +1003,7 @@ function renderProfile(p) {
       ${row("research_title", "Project")}${row("research_summary", "Summary")}${row("career_goals", "Career goals")}${row("email", "Email")}${row("orcid", "ORCID")}${row("website", "Website")}
     </tbody></table></div></div></div>
     ${isGrad(p) ? `<div class="card"><div class="card-head"><h3>Committee</h3><button class="sm" onclick="editCommittee()">Edit</button></div><div class="table-wrap"><table><thead><tr><th>Name</th><th>Department</th><th>Institution</th><th>Role</th></tr></thead><tbody>
-      ${com.map(c => `<tr><td>${esc(c.name)}</td><td>${esc(c.dept || "")}</td><td>${esc(c.institution || "")}</td><td>${esc({ chair: "Chair (advisor)", member: "Member", outside: "Outside the department", external: "External (other institution)" }[c.role] || "")}</td></tr>`).join("") || `<tr><td colspan="4" class="empty">No committee entered yet.</td></tr>`}
+      ${com.map(c => `<tr><td>${esc(c.name)}</td><td>${esc(c.dept || "")}</td><td>${esc(c.institution || "")}</td><td>${esc({ chair: "Chair (advisor)", co_chair: "Co-advisor (co-chair)", member: "Member", outside: "Outside the department", external: "External (other institution)" }[c.role] || "")}</td></tr>`).join("") || `<tr><td colspan="4" class="empty">No committee entered yet.</td></tr>`}
       </tbody></table></div><div class="card-body" style="padding-top:6px">${committeeCheck(p, com)}</div></div>` : ""}`;
 }
 function committeeCheck(p, com) {
@@ -1002,7 +1015,7 @@ function committeeCheck(p, com) {
 }
 function editCommittee() {
   const p = P(); let com = (Array.isArray(p.committee) ? p.committee : []).map(c => ({ ...c }));
-  const draw = () => document.getElementById("com-rows").innerHTML = com.map((c, i) => `<div class="com-row"><input data-i="${i}" data-k="name" value="${esc(c.name || "")}" placeholder="Name"><input data-i="${i}" data-k="dept" value="${esc(c.dept || "")}" placeholder="Department"><input data-i="${i}" data-k="institution" value="${esc(c.institution || "")}" placeholder="Institution"><select data-i="${i}" data-k="role">${[["member", "Member"], ["chair", "Chair (advisor)"], ["outside", "Outside dept"], ["external", "External"]].map(([k, l]) => `<option value="${k}" ${c.role === k ? "selected" : ""}>${l}</option>`).join("")}</select><button class="sm" data-del="${i}">×</button></div>`).join("");
+  const draw = () => document.getElementById("com-rows").innerHTML = com.map((c, i) => `<div class="com-row"><input data-i="${i}" data-k="name" value="${esc(c.name || "")}" placeholder="Name"><input data-i="${i}" data-k="dept" value="${esc(c.dept || "")}" placeholder="Department"><input data-i="${i}" data-k="institution" value="${esc(c.institution || "")}" placeholder="Institution"><select data-i="${i}" data-k="role">${[["member", "Member"], ["chair", "Chair (advisor)"], ["co_chair", "Co-advisor (co-chair)"], ["outside", "Outside dept"], ["external", "External"]].map(([k, l]) => `<option value="${k}" ${c.role === k ? "selected" : ""}>${l}</option>`).join("")}</select><button class="sm" data-del="${i}">×</button></div>`).join("");
   modal("Committee", `<div id="com-rows"></div><button class="sm" id="com-add">Add a member</button>`, async () => {
     const clean = com.filter(c => (c.name || "").trim()).map(c => ({ name: c.name.trim(), dept: (c.dept || "").trim(), institution: (c.institution || "").trim(), role: c.role || "member" }));
     await ok(sb.from("pm_people").update({ committee: clean }).eq("person_id", p.person_id)); await loadOne("people"); closeModal(); render(); toast("Saved");
@@ -1115,7 +1128,15 @@ function briefText(p) {
 }
 
 // Opportunities & dates ------------------------------------------------------------------------------
+const FOCUS = { research: "Their research", person: "Them as a person", both: "Research and person" };
+const FOCUS_HINT = { research: "Focus on the research: the question and why it matters, their role and independence, their skills and productivity, and their promise as a scientist.", person: "Focus on them as a person: character, leadership, service and broader impacts, resilience, and how they work with others.", both: "Cover both: the merit of the research and their role in it, and who they are: character, leadership, broader impacts." };
+const letterDue = o => o.letter_due_on || o.due_on;
+function letterLine(o) {
+  if (o.needs_letter !== true) return "";
+  return `<div class="sec" style="background:var(--amber-soft);border-radius:7px;padding:7px 10px"><b>Needs a letter from Michael</b>${letterDue(o) ? `, due ${fmtD(letterDue(o))}` : ""}${o.letters_total > 1 ? ` (${o.letters_total} letters in all)` : ""}.${o.letter_focus ? ` About: ${esc(FOCUS[o.letter_focus].toLowerCase())}.` : ""}${o.letter_how ? ` How it's sent: ${esc(o.letter_how)}` : ""}</div>`;
+}
 const OKIND = { conference: "Conference", grant: "Grant", fellowship: "Fellowship", travel: "Travel award", award: "Award", program: "Program", other: "Other", grad_school: "Graduate School" };
+const LKIND = { fellowship: "fellowship", grant: "grant", award: "award", travel: "award", program: "other", conference: "other", other: "other" };
 const OITEM = { conference: "poster", grant: "grant", fellowship: "fellowship", travel: "travel_award", award: "award", program: "other", other: "other" };
 const AUD = { phd: "Ph.D.", ms: "M.S.", undergrad: "Undergrads", postdoc: "Postdocs" };
 const REPEATS = { once: "One time", annual: "Every year", each_semester: "Each semester", rolling: "Any time" };
@@ -1137,7 +1158,7 @@ function oppCard(o, p) {
   const btn = !p ? "" : item ? `<span class="badge ok">on your list: ${esc(item.status || "planned")}</span> <button class="sm" onclick="editRec('items','${item.item_id}')">Update</button>` : oppOpen(o) ? `<button class="sm primary" onclick="applyOpp('${o.opp_id}')">I'm applying</button>` : "";
   return `<div class="update"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b style="color:var(--evergreen)">${esc(o.title)}</b><div class="hint" style="margin:0">${esc([OKIND[o.kind], o.sponsor, o.amount, REPEATS[o.repeats]].filter(Boolean).join(" · "))}</div></div><div>${dueBadge(o)}</div></div>
     ${o.opens_on && daysTo(o.opens_on) > 0 ? `<div class="sec">Opens ${fmtD(o.opens_on)}.</div>` : ""}${o.event_on ? `<div class="sec">Event: ${fmtD(o.event_on)}.</div>` : ""}
-    ${o.eligibility ? `<div class="sec"><b>Who:</b> ${esc(o.eligibility)}</div>` : ""}${o.notes ? `<div class="sec">${esc(o.notes)}</div>` : ""}
+    ${o.eligibility ? `<div class="sec"><b>Who:</b> ${esc(o.eligibility)}</div>` : ""}${o.notes ? `<div class="sec">${esc(o.notes)}</div>` : ""}${letterLine(o)}
     <div class="no-print" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${o.url ? `<a href="${esc(o.url)}" target="_blank" rel="noopener">Details and how to apply ↗</a>` : ""}${btn}</div></div>`;
 }
 function renderOpps(p) {
@@ -1151,8 +1172,11 @@ function renderOpps(p) {
 }
 async function applyOpp(id) {
   const o = D.opps.find(x => x.opp_id === id); if (!o) return;
+  const wantLetter = o.needs_letter === true && !D.letters.some(l => l.person_id === personId && l.opportunity_id === o.opp_id);
+  if (wantLetter && !confirm(`This needs a letter from Michael${letterDue(o) ? " by " + fmtD(letterDue(o)) : ""}. Add it to your list and send him a letter request?`)) return;
   await ok(sb.from("pm_items").insert({ person_id: personId, kind: OITEM[o.kind] || "other", title: o.title, org: o.sponsor, status: o.kind === "conference" ? "planned" : "applied", start_date: o.due_on, url: o.url, opportunity_id: o.opp_id }));
-  await loadOne("items"); render(); toast("Added to your list");
+  if (wantLetter) await ok(sb.from("pm_letters").insert({ person_id: personId, kind: LKIND[o.kind] || "other", recipient: o.title + (o.sponsor ? " (" + o.sponsor + ")" : ""), due_on: letterDue(o), link: o.url, how: o.letter_how, focus: o.letter_focus, purpose: o.letter_notes, opportunity_id: o.opp_id }));
+  await loadOne("items"); if (wantLetter) await loadOne("letters"); render(); toast(wantLetter ? "Added, and Michael has your letter request" : "Added to your list");
 }
 function whoFor(o) {
   const ppl = D.people.filter(p => p.status === "active" && (o.kind === "grad_school" ? gsFits(p, o) : eligible(p, o)));
@@ -1168,7 +1192,7 @@ function comingUpAll() {
 function renderOppAdmin() {
   const all = D.opps.slice().sort((a, b) => (a.kind === "grad_school") - (b.kind === "grad_school") || (a.due_on || "9999").localeCompare(b.due_on || "9999"));
   const row = o => { const applying = D.items.filter(i => i.opportunity_id === o.opp_id).map(i => nameOf(i.person_id)); const stale = o.due_on && daysTo(o.due_on) < 0 && (o.repeats === "annual" || o.repeats === "each_semester");
-    return `<tr class="click" onclick="editOpp('${o.opp_id}')"><td>${dueBadge(o)}${stale ? '<div class="hint" style="margin:2px 0 0;color:var(--amber)">update for next round</div>' : ""}</td><td><b>${esc(o.title)}</b>${o.active ? "" : ' <span class="badge">hidden</span>'}<div class="hint" style="margin:0">${esc([OKIND[o.kind], o.sponsor, o.amount].filter(Boolean).join(" · "))}</div></td><td>${o.kind === "grad_school" ? esc(termName(o.term, o.year)) : (o.audience || []).map(a => AUD[a]).join(", ")}</td><td>${whoFor(o).length}${applying.length ? `<div class="hint" style="margin:0">applying: ${applying.map(esc).join(", ")}</div>` : ""}</td></tr>`; };
+    return `<tr class="click" onclick="editOpp('${o.opp_id}')"><td>${dueBadge(o)}${stale ? '<div class="hint" style="margin:2px 0 0;color:var(--amber)">update for next round</div>' : ""}</td><td><b>${esc(o.title)}</b>${o.active ? "" : ' <span class="badge">hidden</span>'}${o.needs_letter ? ` <span class="badge warn" title="${esc(o.letter_how || "")}">letter${o.letter_focus ? ": " + esc(FOCUS[o.letter_focus].toLowerCase()) : ""}</span>` : ""}<div class="hint" style="margin:0">${esc([OKIND[o.kind], o.sponsor, o.amount].filter(Boolean).join(" · "))}</div></td><td>${o.kind === "grad_school" ? esc(termName(o.term, o.year)) : (o.audience || []).map(a => AUD[a]).join(", ")}</td><td>${whoFor(o).length}${applying.length ? `<div class="hint" style="margin:0">applying: ${applying.map(esc).join(", ")}</div>` : ""}</td></tr>`; };
   const opps = all.filter(o => o.kind !== "grad_school"), gs = all.filter(o => o.kind === "grad_school");
   return `<div class="page-head"><div><h2>Opportunities &amp; dates</h2><p>One list for the whole lab. Each person sees the open ones they're eligible for on their Opportunities tab, and the Graduate School dates feed their milestones. Add things as you hear about them; when a yearly one closes, update its date for the next round.</p></div><div class="tools"><button class="primary" onclick="editOpp()">Add an opportunity</button><button onclick="editOpp(null,true)">Add a Graduate School date</button></div></div>
     <div class="card"><div class="card-head"><h3>Grants, fellowships, awards and conferences</h3></div><div class="table-wrap"><table><thead><tr><th>Due</th><th>Opportunity</th><th>For</th><th>Eligible now</th></tr></thead><tbody>${opps.map(row).join("") || `<tr><td colspan="4" class="empty">Nothing yet.</td></tr>`}</tbody></table></div></div>
@@ -1190,13 +1214,18 @@ function editOpp(id, gsNew) {
       <div><label>Comes around</label>${sel("o-repeats", Object.entries(REPEATS), o.repeats)}</div>`}
     ${inp("due_on", "Deadline (blank if any time or not posted)", "date")}${inp("url", "Link", "url", true)}
     ${gsMode ? "" : area("eligibility", "Eligibility")}${area("notes", "Notes (what to submit, tips)")}
+    ${gsMode ? "" : `<div class="full" style="border-top:1px solid var(--line);padding-top:10px"><b style="font-size:13px;color:var(--evergreen)">Letter from you</b></div>
+      <div><label>Needs a letter from you?</label>${sel("o-needs_letter", [["", "Don't know"], ["yes", "Yes"], ["no", "No"]], o.needs_letter === true ? "yes" : o.needs_letter === false ? "no" : "")}</div>
+      ${inp("letters_total", "Letters needed in all", "number")}${inp("letter_due_on", "Letter due (blank = same as deadline)", "date")}
+      <div><label>Letter should be about</label>${sel("o-letter_focus", [["", "—"], ["research", "Their research"], ["person", "Them as a person"], ["both", "Both"]], o.letter_focus)}</div>
+      ${inp("letter_how", "How it's sent (e.g. emailed link to you, portal, student uploads)", "text", true)}${area("letter_notes", "What to stress in the letter")}`}
     <div class="full"><label><input type="checkbox" id="o-active" ${o.active ? "checked" : ""}> Show it to people</label></div></div>`;
   modal(id ? "Edit" : gsMode ? "Add a Graduate School date" : "Add an opportunity", body, async () => {
     const g = k => { const e = document.getElementById("o-" + k); if (!e) return undefined; const v = e.value.trim(); return v === "" ? null : v; };
     const v = { title: g("title"), due_on: g("due_on"), url: g("url"), notes: g("notes"), active: document.getElementById("o-active").checked };
     if (!v.title) return mErr("Add a title.");
     if (gsMode) Object.assign(v, { kind: "grad_school", audience: ["phd", "ms"], gs_kind: g("gs_kind"), gs_track: g("gs_track"), term: g("term"), year: g("year") && +g("year"), repeats: "once", sponsor: o.sponsor || "UA Graduate School" });
-    else { Object.assign(v, { kind: g("kind"), sponsor: g("sponsor"), opens_on: g("opens_on"), event_on: g("event_on"), amount: g("amount"), repeats: g("repeats"), eligibility: g("eligibility"), audience: [...document.querySelectorAll(".o-aud:checked")].map(e => e.value) }); if (!v.audience.length) return mErr("Pick who can apply."); }
+    else { Object.assign(v, { kind: g("kind"), sponsor: g("sponsor"), opens_on: g("opens_on"), event_on: g("event_on"), amount: g("amount"), repeats: g("repeats"), eligibility: g("eligibility"), audience: [...document.querySelectorAll(".o-aud:checked")].map(e => e.value), needs_letter: g("needs_letter") === "yes" ? true : g("needs_letter") === "no" ? false : null, letters_total: g("letters_total") && +g("letters_total"), letter_due_on: g("letter_due_on"), letter_focus: g("letter_focus"), letter_how: g("letter_how"), letter_notes: g("letter_notes") }); if (!v.audience.length) return mErr("Pick who can apply."); }
     if (gsMode && (!v.due_on || !v.year)) return mErr("A Graduate School date needs the date and the year.");
     if (id) await ok(sb.from("pm_opportunities").update(v).eq("opp_id", id)); else await ok(sb.from("pm_opportunities").insert(v));
     await loadOpps(); closeModal(); render(); toast("Saved");
