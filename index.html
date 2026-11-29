@@ -1264,7 +1264,7 @@ function comingUpFor(p) {
 }
 function oppCard(o, p) {
   const item = p && mine("items").find(i => i.opportunity_id === o.opp_id);
-  const btn = !p ? "" : item ? `<span class="badge ok">on your list: ${esc(item.status || "planned")}</span> <button class="sm" onclick="editRec('items','${item.item_id}')">Update</button>` : oppOpen(o) ? `<button class="sm primary" onclick="applyOpp('${o.opp_id}')">I'm applying</button>` : "";
+  const btn = !p ? "" : item ? `<span class="badge ok">on your list: ${esc(item.status || "planned")}</span> <button class="sm" onclick="editRec('items','${item.item_id}')">Update</button>` : oppOpen(o) ? `<button class="sm primary" onclick="applyOpp('${o.opp_id}')">${o.kind === "conference" ? "I'm going" : "I'm applying"}</button>` : "";
   return `<div class="update"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div>${o.url ? `<a href="${esc(o.url)}" target="_blank" rel="noopener" style="font-weight:700;color:var(--evergreen)">${esc(o.title)} ↗</a>` : `<b style="color:var(--evergreen)">${esc(o.title)}</b>`}<div class="hint" style="margin:0">${esc([OKIND[o.kind], o.sponsor, o.amount, REPEATS[o.repeats]].filter(Boolean).join(" · "))}</div></div><div>${dueBadge(o)}</div></div>
     ${o.opens_on && daysTo(o.opens_on) > 0 ? `<div class="sec">Opens ${fmtD(o.opens_on)}.</div>` : ""}${o.event_on ? `<div class="sec">Event: ${fmtD(o.event_on)}.</div>` : ""}
     ${o.eligibility ? `<div class="sec"><b>Who:</b> ${esc(o.eligibility)}</div>` : ""}${o.notes ? `<div class="sec">${esc(o.notes)}</div>` : ""}${letterLine(o)}
