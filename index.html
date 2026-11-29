@@ -214,7 +214,7 @@ const SUPABASE_URL = "https://mzawzneyfuxlznukftua.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_oRMONDQM9onsQCZCZ9EKwQ_JDGuOlKB";
 
 let sb = null, currentUser = null, myName = "", isMentor = false;
-const D = { people: [], ms: [], courses: [], papers: [], items: [], updates: [], reviews: [], support: [], letters: [], notes: [], users: [], opps: [], memberships: [], todos: [], committees: [], cmeetings: [], requests: [] };
+const D = { people: [], ms: [], courses: [], papers: [], items: [], updates: [], reviews: [], support: [], letters: [], notes: [], users: [], opps: [], memberships: [], todos: [], committees: [], cmeetings: [], requests: [], travel: [] };
 let view = "everyone", personId = null, tab = "overview", cvMode = "cv";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────────────────────────
@@ -252,6 +252,8 @@ async function initAuth() {
   const linkType = ["email", "magiclink", "signup", "invite", "recovery", "email_change"].includes(qs.get("type")) ? qs.get("type") : "email";
   if (tokenHash) history.replaceState(null, "", location.pathname);
   sb = supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+  // Lab Orders (travel requests) is a separate project on the same site; reuse its sign-in if this browser has one.
+  try { inv = supabase.createClient(INV_URL, INV_KEY, { auth: { detectSessionInUrl: false } }); } catch {}
   const { data } = await sb.auth.getSession();
   if (data.session) await onSignedIn(data.session.user);
   else if (tokenHash) showFinish(tokenHash, linkType);
@@ -386,6 +388,7 @@ async function loadAll() {
   await Promise.all(ks.map(loadOne));
   if (isMentor) { const { data } = await sb.from("users").select("user_id, name, email, role"); D.users = data || []; }
   await loadOpps();
+  await loadTravel();
 }
 async function loadOpps() { const { data, error } = await sb.from("pm_opportunities").select("*"); if (!error) D.opps = data || []; }
 const P = () => D.people.find(p => p.person_id === personId);
@@ -1031,6 +1034,7 @@ function renderSupport(p) {
     `<div class="card"><div class="card-head"><h3>Letters from Michael</h3><span class="sub">${ls.filter(l => l.status === "written").length} sent</span></div><div class="table-wrap"><table><thead><tr><th>For</th><th>Kind</th><th>Status</th><th>Due</th><th>Sent</th><th>Outcome</th></tr></thead><tbody>
     ${ls.map(l => `<tr class="click" onclick="editRec('letters','${l.letter_id}')"><td><b>${esc(l.recipient)}</b>${l.focus ? `<div class="hint" style="margin:0"><b>About:</b> ${esc(FOCUS[l.focus])}${isMentor && l.status !== "written" ? " · " + esc(FOCUS_HINT[l.focus]) : ""}</div>` : ""}${l.how ? `<div class="hint" style="margin:0"><b>Sent by:</b> ${esc(l.how)}</div>` : ""}${l.link ? `<div class="hint" style="margin:0">${oppLink({ url: l.link }, "where it goes")}</div>` : ""}${l.purpose ? `<div class="hint" style="margin:0">${esc(l.purpose)}</div>` : ""}</td><td>${esc(FIELDS.letters.fields[1].o.find(o => o[0] === l.kind)?.[1] || "")}</td><td><span class="badge ${LST[l.status][0]}">${LST[l.status][1]}</span></td><td>${fmtD(l.due_on)}</td><td>${fmtD(l.sent_on)}</td><td>${esc(OUT[l.outcome] || "")}</td></tr>`).join("") || `<tr><td colspan="6" class="empty">No letters yet.</td></tr>`}
     </tbody></table></div></div>
+    ${travelCard(travelFor(p), false)}
     ${membershipsCard(p)}
     <div class="card"><div class="card-head"><h3>Lab support</h3><div class="tools"><span class="sub">${money(total) || "$0"} total</span>${isMentor ? `<button class="sm" onclick="editRec('support')">Add</button>` : ""}</div></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>What for</th><th>Kind</th><th>From</th><th class="num">Amount</th></tr></thead><tbody>
     ${sp.map(x => `<tr class="${isMentor ? "click" : ""}" ${isMentor ? `onclick="editRec('support','${x.support_id}')"` : ""}><td>${fmtD(x.given_on)}</td><td>${esc(x.purpose)}${x.notes ? `<div class="hint" style="margin:0">${esc(x.notes)}</div>` : ""}</td><td>${esc(FIELDS.support.fields[0].o.find(o => o[0] === x.kind)?.[1] || "")}</td><td>${esc(x.source || "")}</td><td class="num">${money(x.amount)}</td></tr>`).join("") || `<tr><td colspan="5" class="empty">Nothing recorded yet.</td></tr>`}
@@ -1386,6 +1390,7 @@ function renderMyList() {
     ${todo.map(t => `<tr class="click" onclick="${t.act}"><td style="width:170px">${badge(t.due)}</td><td><span class="badge">${t.kind}</span> <b>${esc(t.who || "")}</b>${t.who ? ": " : ""}${esc(t.what)}${t.hint ? `<div class="hint" style="margin:0">${esc(t.hint)}</div>` : ""}</td><td class="num">${t.done ? `<button class="sm" onclick="event.stopPropagation();${t.done}">Done</button>` : ""}</td></tr>`).join("") || `<tr><td class="empty">Nothing waiting on you.</td></tr>`}
     </tbody></table></div></div>
     ${myCommitteesCard()}
+    ${travelCard(D.travel.filter(t => !t.end_date || daysTo(t.end_date) >= -30), true)}
     <div class="card"><div class="card-head"><h3>Letters you've written</h3><span class="sub">${written.length} in all</span></div><div class="table-wrap"><table><thead><tr><th>Sent</th><th>For</th><th>Where</th><th>Kind</th><th>Outcome</th></tr></thead><tbody>
     ${written.map(l => `<tr class="click" onclick="editLetterAny('${l.letter_id}')"><td>${fmtD(l.sent_on) || "—"}</td><td><b>${esc(whoOf(l))}</b>${l.person_id ? "" : ' <span class="badge">not in the lab</span>'}</td><td>${esc(l.recipient)}${l.purpose ? `<div class="hint" style="margin:0">${esc(l.purpose)}</div>` : ""}</td><td>${esc(LKIND_LABEL[l.kind] || "")}</td><td>${esc({ pending: "waiting to hear", awarded: "awarded", accepted: "accepted / hired", not_selected: "not selected", unknown: "unknown" }[l.outcome] || "")}</td></tr>`).join("") || `<tr><td colspan="5" class="empty">No letters logged yet.</td></tr>`}
     </tbody></table></div></div>
@@ -1533,6 +1538,32 @@ async function decideRequest(id, status) {
   if (status === "declined" && !confirm("Decline this request? (They aren't emailed; let them know yourself.)")) return;
   await ok(sb.from("pm_requests").update({ status, decided_at: new Date().toISOString(), mentor_notes: val("rq-notes") }).eq("request_id", id));
   await loadOne("requests"); closeModal(); render(); toast(status === "done" ? "Marked done" : "Declined");
+}
+
+// Travel requests, read live from Lab Orders (mckainlab.org/InventoryManagement) -----------------------------
+const INV_URL = "https://ksqjvvojoscyfyrkzqvm.supabase.co", INV_KEY = "sb_publishable__o4tr1F2r1GjhMHjmUOsJw_Gcm7EqCA";
+let inv = null;
+async function loadTravel() {
+  D.travel = []; D.travelState = "signed-out";
+  if (!inv) return;
+  try {
+    const { data: s } = await inv.auth.getSession(); if (!s?.session) return;
+    const { data, error } = await inv.from("travel_requests").select("*, accounts(name)").order("start_date", { ascending: false });
+    if (error) { D.travelState = "error"; return; }
+    D.travel = data || []; D.travelState = "ok";
+  } catch { D.travelState = "error"; }
+}
+const nrm = s => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
+const travelFor = p => isMentor ? D.travel.filter(t => nrm(t.requested_by_name) === nrm(p.name)) : D.travel;
+const TRST = { pending: ["warn", "pending"], needs_info: ["warn", "needs info"], approved: ["ok", "approved"], declined: ["", "declined"], denied: ["", "declined"], completed: ["ok", "done"], done: ["ok", "done"] };
+function travelCard(rows, showWho) {
+  const LO = "https://mckainlab.org/InventoryManagement/";
+  const head = `<div class="card-head"><h3>Travel requests</h3><span class="sub">From <a href="${LO}" target="_blank" rel="noopener">Lab Orders</a>, where travel is requested and approved</span></div>`;
+  if (D.travelState !== "ok") return `<div class="card">${head}<div class="card-body"><p class="hint" style="margin:0">${D.travelState === "error" ? "Couldn't load travel requests from Lab Orders just now." : `To see travel requests here, <a href="${LO}" target="_blank" rel="noopener">sign in to Lab Orders</a> in this browser, then reload this page.`}</p></div></div>`;
+  if (!rows.length) return showWho ? "" : `<div class="card">${head}<div class="card-body"><p class="hint" style="margin:0">No travel requests in Lab Orders yet. Request conference travel there; it shows up here automatically.</p></div></div>`;
+  return `<div class="card">${head}<div class="table-wrap"><table><thead><tr><th>Dates</th>${showWho ? "<th>Who</th>" : ""}<th>Event</th><th>Status</th><th class="num">Lab funds</th><th>Other funding</th></tr></thead><tbody>
+    ${rows.map(t => { const st = TRST[t.status] || ["", t.status || ""]; return `<tr><td style="white-space:nowrap">${fmtD(t.start_date)}${t.end_date && t.end_date !== t.start_date ? `<div class="hint" style="margin:0">to ${fmtD(t.end_date)}</div>` : ""}</td>${showWho ? `<td><b>${esc(t.requested_by_name || "")}</b></td>` : ""}<td><b>${esc(t.event_name || "")}</b>${t.location ? `<div class="hint" style="margin:0">${esc(t.location)}</div>` : ""}${t.presenting && t.presenting !== "no" ? `<div class="hint" style="margin:0">Presenting: ${esc(t.presenting)}${t.presentation_title ? ", " + esc(t.presentation_title) : ""}</div>` : ""}</td><td><span class="badge ${st[0]}">${esc(st[1])}</span></td><td class="num">${money(t.actual_cost ?? t.approved_amount ?? t.est_total) || "—"}<div class="hint" style="margin:0">${t.actual_cost != null ? "spent" : t.approved_amount != null ? "approved" : t.est_total != null ? "estimated" : ""}${t.accounts?.name ? " · " + esc(t.accounts.name) : ""}</div></td><td>${esc(t.other_funding || "")}${t.other_funding_amount ? `<div class="hint" style="margin:0">${money(t.other_funding_amount)}</div>` : ""}</td></tr>`; }).join("")}
+    </tbody></table></div></div>`;
 }
 
 // Private notes --------------------------------------------------------------------------------------------
