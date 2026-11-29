@@ -214,7 +214,7 @@ const SUPABASE_URL = "https://mzawzneyfuxlznukftua.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_oRMONDQM9onsQCZCZ9EKwQ_JDGuOlKB";
 
 let sb = null, currentUser = null, myName = "", isMentor = false;
-const D = { people: [], ms: [], courses: [], papers: [], items: [], updates: [], reviews: [], support: [], letters: [], notes: [], users: [], opps: [] };
+const D = { people: [], ms: [], courses: [], papers: [], items: [], updates: [], reviews: [], support: [], letters: [], notes: [], users: [], opps: [], memberships: [] };
 let view = "everyone", personId = null, tab = "overview", cvMode = "cv";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────────────────────────
@@ -378,7 +378,7 @@ async function doLogout() { await sb.auth.signOut(); location.reload(); }
 // ── Data ──────────────────────────────────────────────────────────────────────────────────────────
 const TABLES = { people: ["pm_people", "person_id"], ms: ["pm_milestones", "milestone_id"], courses: ["pm_courses", "course_id"], papers: ["pm_papers", "paper_id"],
   items: ["pm_items", "item_id"], updates: ["pm_updates", "update_id"], reviews: ["pm_reviews", "review_id"], support: ["pm_support", "support_id"],
-  letters: ["pm_letters", "letter_id"], notes: ["pm_private_notes", "note_id"] };
+  letters: ["pm_letters", "letter_id"], notes: ["pm_private_notes", "note_id"], memberships: ["pm_memberships", "membership_id"] };
 async function loadOne(k) { const { data, error } = await sb.from(TABLES[k][0]).select("*"); if (error) { toast("Could not load " + TABLES[k][0] + ": " + error.message, true); return; } D[k] = data || []; }
 async function loadAll() {
   const ks = Object.keys(TABLES).filter(k => k !== "notes" || isMentor);
@@ -654,7 +654,7 @@ function renderEveryone() {
     (reqs.length ? `<div class="card"><div class="card-head"><h3>Letters you owe</h3><span class="sub">${reqs.length} waiting</span></div><div class="table-wrap"><table><thead><tr><th>Due</th><th>For</th><th>About</th><th>How it's sent</th></tr></thead><tbody>${reqs.slice().sort((a, b) => (a.due_on || "9999").localeCompare(b.due_on || "9999")).map(l => { const d = l.due_on ? daysTo(l.due_on) : null;
       return `<tr class="click" onclick="openPerson('${l.person_id}');setTab('support')"><td>${l.due_on ? `<span class="badge ${d < 0 ? "bad" : d <= 14 ? "warn" : "blue"}">${fmtD(l.due_on)}${d != null && d >= 0 && d <= 60 ? " · " + d + " days" : d < 0 ? " · late" : ""}</span>` : "—"}</td><td><b>${esc(nameOf(l.person_id))}</b>: ${esc(l.recipient)}${l.status === "writing" ? ' <span class="badge blue">writing</span>' : ""}</td><td>${l.focus ? esc(FOCUS[l.focus]) : "—"}</td><td class="hint" style="margin:0">${esc(l.how || "")}${l.link ? ` <a href="${esc(l.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">link ↗</a>` : ""}</td></tr>`; }).join("")}</tbody></table></div></div>` : "") +
     (unreplied.length ? `<div class="callout info">New updates without a reply: ${[...new Set(unreplied.map(u => u.person_id))].map(id => `<a onclick="openPerson('${id}');setTab('updates')">${esc(nameOf(id))}</a>`).join(" · ")}</div>` : "") +
-    meetingsAll() + comingUpAll() +
+    meetingsAll() + membershipsDue() + comingUpAll() +
     `<div class="card"><div class="table-wrap"><table><thead><tr><th>Person</th><th>Progress</th><th>Next deadline</th><th>Status</th><th>Time limit</th><th>Last update</th></tr></thead><tbody>${rows || `<tr><td colspan="6" class="empty">No one yet. Add a person to start.</td></tr>`}</tbody></table></div></div>`;
 }
 const nameOf = id => D.people.find(p => p.person_id === id)?.name || "";
@@ -862,6 +862,13 @@ const FIELDS = {
     { k: "kind", l: "Kind", t: "select", o: [["annual", "Committee meeting / annual review"], ["first_semester", "First-semester review"], ["follow_up", "Follow-up meeting"], ["check_in", "Check-in"]], def: "annual" },
     { k: "held_on", l: "Date (held or scheduled)", t: "date", req: true }, { k: "result", l: "Result", t: "select", o: [["", "—"], ["pass", "Pass"], ["probationary", "Probationary pass"], ["fail", "Fail"]], mentor: true },
     { k: "report_sent_on", l: "Written evaluation sent to the Chair", t: "date", mentor: true }, { k: "notes", l: "Notes (time, room, what to present…)", t: "area", full: true }] },
+  memberships: { title: "Membership", fields: [
+    { k: "society", l: "Society", req: true, full: true, ph: "Botanical Society of America" },
+    { k: "level", l: "Rate", t: "select", o: [["student", "Student"], ["early_career", "Early career / postdoc"], ["regular", "Regular"], ["other", "Other"]], def: "student" },
+    { k: "paid_by", l: "Paid by", t: "select", o: [["lab", "The lab"], ["self", "Me"], ["other", "Someone else"]], def: "lab" },
+    { k: "starts_on", l: "Starts", t: "date", def: `${yearNow + (TODAY.getMonth() === 11 ? 1 : 0)}-01-01` }, { k: "expires_on", l: "Expires", t: "date", def: `${yearNow + (TODAY.getMonth() === 11 ? 1 : 0)}-12-31` },
+    { k: "amount", l: "Cost ($)", t: "number" }, { k: "paid_on", l: "Paid on", t: "date" }, { k: "account", l: "Lab account" },
+    { k: "url", l: "Membership page", full: true }, { k: "notes", l: "Notes", t: "area", full: true }] },
   support: { title: "Lab support", fields: [
     { k: "kind", l: "Kind", t: "select", o: [["travel", "Travel"], ["registration", "Registration"], ["stipend", "Stipend"], ["summer", "Summer support"], ["tuition", "Tuition"], ["supplies", "Supplies"], ["equipment", "Equipment"], ["publication_fee", "Publication fee"], ["other", "Other"]], def: "travel" },
     { k: "purpose", l: "What for", req: true, full: true, ph: "Botany 2026, Portland" }, { k: "amount", l: "Amount ($)", t: "number" }, { k: "given_on", l: "Date", t: "date" },
@@ -893,7 +900,7 @@ function editRec(k, id, defaults = {}) {
   const body = (k === "letters" && !isMentor && !row ? `<p class="hint" style="margin-top:0">Give Michael at least two weeks. Include what it's for and anything you'd like him to stress.</p>` : "") +
     (letterLocked ? `<p style="margin-top:0"><b>${esc(row.recipient)}</b><br><span class="hint">Michael has written this one. You can record how it turned out.</span></p>` : "") +
     `<div class="grid">${fields.map(f => fieldHTML(f, vals(f))).join("")}</div>`;
-  const canDel = row && (isMentor || ["courses", "papers", "items"].includes(k) || (k === "letters" && row.status === "requested"));
+  const canDel = row && (isMentor || ["courses", "papers", "items", "memberships"].includes(k) || (k === "letters" && row.status === "requested"));
   const left = canDel ? `<button class="danger left" id="m-del">Delete</button>` : "";
   modal(title, body, async () => {
     const v = {};
@@ -941,15 +948,56 @@ function renderActivities(p) {
 }
 
 // Support & letters ---------------------------------------------------------------------------------------
+const LAB_POLICY = "Lab expectation: every student gets one society membership a year at the student rate, paid by the lab. Usually it's the Botanical Society of America, because membership opens up its student grants. Michael renews them in December for the next year.";
+const PAID = { lab: "Lab", self: "Self", other: "Other" };
+function memState(m) { if (!m.expires_on) return ["", "no end date"]; const d = daysTo(m.expires_on); return d < 0 ? ["bad", "expired " + fmtD(m.expires_on)] : d <= 60 ? ["warn", "expires " + fmtD(m.expires_on)] : ["ok", "through " + fmtD(m.expires_on)]; }
+function membershipsCard(p) {
+  const ms = mine("memberships").slice().sort((a, b) => (b.expires_on || "9999").localeCompare(a.expires_on || "9999"));
+  return `<div class="card"><div class="card-head"><h3>Society memberships</h3><button class="sm" onclick="editRec('memberships')">Add</button></div>
+    <div class="card-body" style="padding-bottom:4px"><p class="hint" style="margin:0">${esc(LAB_POLICY)}</p></div>
+    <div class="table-wrap"><table><thead><tr><th>Society</th><th>Rate</th><th>Paid by</th><th>Status</th><th class="num">Cost</th></tr></thead><tbody>
+    ${ms.map(m => { const [c, t] = memState(m); return `<tr class="click" onclick="editRec('memberships','${m.membership_id}')"><td><b>${esc(m.society)}</b>${m.url ? oppLink({ url: m.url }, "site") : ""}${m.notes ? `<div class="hint" style="margin:0">${esc(m.notes)}</div>` : ""}</td><td>${esc({ student: "Student", early_career: "Early career", regular: "Regular", other: "Other" }[m.level])}</td><td>${PAID[m.paid_by]}${m.account ? `<div class="hint" style="margin:0">${esc(m.account)}</div>` : ""}</td><td><span class="badge ${c}">${t}</span></td><td class="num">${money(m.amount)}</td></tr>`; }).join("") || `<tr><td colspan="5" class="empty">No memberships recorded yet.</td></tr>`}
+    </tbody></table></div></div>`;
+}
+const STUDENT_POS = ["phd", "ms_plan1", "ms_plan2"];
+function membershipsDue() {
+  const due = [];
+  D.memberships.filter(m => m.paid_by === "lab" && m.expires_on && daysTo(m.expires_on) <= 60 && daysTo(m.expires_on) >= -90).forEach(m => {
+    const renewed = D.memberships.some(x => x !== m && x.person_id === m.person_id && x.society === m.society && x.expires_on && x.expires_on > m.expires_on);
+    const p = D.people.find(x => x.person_id === m.person_id);
+    if (!renewed && p && p.status === "active") due.push(m);
+  });
+  const none = D.people.filter(p => p.status === "active" && STUDENT_POS.includes(p.position) && !D.memberships.some(m => m.person_id === p.person_id && m.paid_by === "lab" && (!m.expires_on || daysTo(m.expires_on) >= 0)));
+  const noneOnly = none.filter(p => !due.some(m => m.person_id === p.person_id));
+  if (!due.length && !noneOnly.length) return "";
+  const total = due.reduce((s, m) => s + (+m.amount || 0), 0);
+  return `<div class="card"><div class="card-head"><h3>Memberships to renew</h3><div class="tools">${total ? `<span class="sub">${money(total)} at last year's prices</span>` : ""}${due.length > 1 ? `<button class="sm primary" onclick="renewAll()">Renew all ${due.length} for next year</button>` : ""}</div></div><div class="table-wrap"><table><tbody>
+    ${due.sort((a, b) => a.expires_on.localeCompare(b.expires_on)).map(m => { const [c, t] = memState(m); return `<tr><td><b>${esc(nameOf(m.person_id))}</b>: ${esc(m.society)}</td><td><span class="badge ${c}">${t}</span></td><td class="num">${money(m.amount)}</td><td class="num"><button class="sm" onclick="renewMembership('${m.membership_id}')">Renew</button></td></tr>`; }).join("")}
+    ${noneOnly.map(p => `<tr><td><b>${esc(p.name)}</b>: no lab-paid membership on record</td><td colspan="2"></td><td class="num"><button class="sm" onclick="openPerson('${p.person_id}');setTab('support')">Add</button></td></tr>`).join("")}
+    </tbody></table></div></div>`;
+}
+function nextTerm(m) { const e = pDate(m.expires_on); const s = addDays(e, 1); return { starts_on: iso(s), expires_on: iso(new Date(s.getFullYear() + 1, s.getMonth(), s.getDate() - 1)) }; }
+async function renewMembership(id, quiet) {
+  const m = D.memberships.find(x => x.membership_id === id); if (!m) return;
+  await ok(sb.from("pm_memberships").insert({ person_id: m.person_id, society: m.society, level: m.level, paid_by: "lab", amount: m.amount, account: m.account, url: m.url, ...nextTerm(m) }));
+  if (!quiet) { await loadOne("memberships"); render(); toast("Renewal added; record the payment date once it's paid"); }
+}
+async function renewAll() {
+  const ids = [...document.querySelectorAll("button[onclick^=\"renewMembership\"]")].map(b => b.getAttribute("onclick").match(/'([^']+)'/)[1]);
+  if (!confirm(`Add next year's membership for all ${ids.length}?`)) return;
+  for (const id of ids) await renewMembership(id, true);
+  await loadOne("memberships"); render(); toast("Renewals added");
+}
 function renderSupport(p) {
   const sp = mine("support").slice().sort((a, b) => (b.given_on || "").localeCompare(a.given_on || "")), total = sp.reduce((s, x) => s + (+x.amount || 0), 0);
   const ls = mine("letters").slice().sort((a, b) => (b.sent_on || b.due_on || b.created_at || "").localeCompare(a.sent_on || a.due_on || a.created_at || ""));
   const LST = { requested: ["warn", "requested"], writing: ["blue", "writing"], written: ["ok", "sent"], declined: ["", "declined"] };
   const OUT = { pending: "waiting to hear", awarded: "awarded", accepted: "accepted / hired", not_selected: "not selected", unknown: "unknown" };
-  return head(p, "Support & letters", "Money the lab has put toward you, and the letters Michael has written for you.", `<button class="primary" onclick="editRec('letters')">${isMentor ? "Log a letter" : "Request a letter"}</button>`) +
+  return head(p, "Support & letters", "Money the lab has put toward you, your society memberships, and the letters Michael has written for you.", `<button class="primary" onclick="editRec('letters')">${isMentor ? "Log a letter" : "Request a letter"}</button>`) +
     `<div class="card"><div class="card-head"><h3>Letters from Michael</h3><span class="sub">${ls.filter(l => l.status === "written").length} sent</span></div><div class="table-wrap"><table><thead><tr><th>For</th><th>Kind</th><th>Status</th><th>Due</th><th>Sent</th><th>Outcome</th></tr></thead><tbody>
-    ${ls.map(l => `<tr class="click" onclick="editRec('letters','${l.letter_id}')"><td><b>${esc(l.recipient)}</b>${l.focus ? `<div class="hint" style="margin:0"><b>About:</b> ${esc(FOCUS[l.focus])}${isMentor && l.status !== "written" ? " · " + esc(FOCUS_HINT[l.focus]) : ""}</div>` : ""}${l.how ? `<div class="hint" style="margin:0"><b>Sent by:</b> ${esc(l.how)}</div>` : ""}${l.purpose ? `<div class="hint" style="margin:0">${esc(l.purpose)}</div>` : ""}</td><td>${esc(FIELDS.letters.fields[1].o.find(o => o[0] === l.kind)?.[1] || "")}</td><td><span class="badge ${LST[l.status][0]}">${LST[l.status][1]}</span></td><td>${fmtD(l.due_on)}</td><td>${fmtD(l.sent_on)}</td><td>${esc(OUT[l.outcome] || "")}</td></tr>`).join("") || `<tr><td colspan="6" class="empty">No letters yet.</td></tr>`}
+    ${ls.map(l => `<tr class="click" onclick="editRec('letters','${l.letter_id}')"><td><b>${esc(l.recipient)}</b>${l.focus ? `<div class="hint" style="margin:0"><b>About:</b> ${esc(FOCUS[l.focus])}${isMentor && l.status !== "written" ? " · " + esc(FOCUS_HINT[l.focus]) : ""}</div>` : ""}${l.how ? `<div class="hint" style="margin:0"><b>Sent by:</b> ${esc(l.how)}</div>` : ""}${l.link ? `<div class="hint" style="margin:0">${oppLink({ url: l.link }, "where it goes")}</div>` : ""}${l.purpose ? `<div class="hint" style="margin:0">${esc(l.purpose)}</div>` : ""}</td><td>${esc(FIELDS.letters.fields[1].o.find(o => o[0] === l.kind)?.[1] || "")}</td><td><span class="badge ${LST[l.status][0]}">${LST[l.status][1]}</span></td><td>${fmtD(l.due_on)}</td><td>${fmtD(l.sent_on)}</td><td>${esc(OUT[l.outcome] || "")}</td></tr>`).join("") || `<tr><td colspan="6" class="empty">No letters yet.</td></tr>`}
     </tbody></table></div></div>
+    ${membershipsCard(p)}
     <div class="card"><div class="card-head"><h3>Lab support</h3><div class="tools"><span class="sub">${money(total) || "$0"} total</span>${isMentor ? `<button class="sm" onclick="editRec('support')">Add</button>` : ""}</div></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>What for</th><th>Kind</th><th>From</th><th class="num">Amount</th></tr></thead><tbody>
     ${sp.map(x => `<tr class="${isMentor ? "click" : ""}" ${isMentor ? `onclick="editRec('support','${x.support_id}')"` : ""}><td>${fmtD(x.given_on)}</td><td>${esc(x.purpose)}${x.notes ? `<div class="hint" style="margin:0">${esc(x.notes)}</div>` : ""}</td><td>${esc(FIELDS.support.fields[0].o.find(o => o[0] === x.kind)?.[1] || "")}</td><td>${esc(x.source || "")}</td><td class="num">${money(x.amount)}</td></tr>`).join("") || `<tr><td colspan="5" class="empty">Nothing recorded yet.</td></tr>`}
     </tbody></table></div></div>`;
@@ -1135,6 +1183,7 @@ function letterLine(o) {
   if (o.needs_letter !== true) return "";
   return `<div class="sec" style="background:var(--amber-soft);border-radius:7px;padding:7px 10px"><b>Needs a letter from Michael</b>${letterDue(o) ? `, due ${fmtD(letterDue(o))}` : ""}${o.letters_total > 1 ? ` (${o.letters_total} letters in all)` : ""}.${o.letter_focus ? ` About: ${esc(FOCUS[o.letter_focus].toLowerCase())}.` : ""}${o.letter_how ? ` How it's sent: ${esc(o.letter_how)}` : ""}</div>`;
 }
+const oppLink = (o, label = "apply") => o.url ? ` <a href="${esc(o.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="font-weight:500;white-space:nowrap">${label} ↗</a>` : "";
 const OKIND = { conference: "Conference", grant: "Grant", fellowship: "Fellowship", travel: "Travel award", award: "Award", program: "Program", other: "Other", grad_school: "Graduate School" };
 const LKIND = { fellowship: "fellowship", grant: "grant", award: "award", travel: "award", program: "other", conference: "other", other: "other" };
 const OITEM = { conference: "poster", grant: "grant", fellowship: "fellowship", travel: "travel_award", award: "award", program: "other", other: "other" };
@@ -1151,12 +1200,12 @@ const sortOpps = l => l.slice().sort((a, b) => (a.due_on || "9999").localeCompar
 function comingUpFor(p) {
   const l = sortOpps(D.opps.filter(o => eligible(p, o) && o.due_on && daysTo(o.due_on) >= 0 && daysTo(o.due_on) <= 120)).slice(0, 4);
   if (!l.length) return "";
-  return `<div class="card"><div class="card-head"><h3>Coming up for you</h3><a onclick="setTab('opps')" class="sub">All opportunities →</a></div><div class="table-wrap"><table><tbody>${l.map(o => `<tr><td><b>${esc(o.title)}</b><div class="hint" style="margin:0">${esc([o.sponsor, o.amount].filter(Boolean).join(" · "))}</div></td><td class="num">${dueBadge(o)}</td></tr>`).join("")}</tbody></table></div></div>`;
+  return `<div class="card"><div class="card-head"><h3>Coming up for you</h3><a onclick="setTab('opps')" class="sub">All opportunities →</a></div><div class="table-wrap"><table><tbody>${l.map(o => `<tr><td><b>${esc(o.title)}</b>${oppLink(o)}<div class="hint" style="margin:0">${esc([o.sponsor, o.amount].filter(Boolean).join(" · "))}</div></td><td class="num">${dueBadge(o)}</td></tr>`).join("")}</tbody></table></div></div>`;
 }
 function oppCard(o, p) {
   const item = p && mine("items").find(i => i.opportunity_id === o.opp_id);
   const btn = !p ? "" : item ? `<span class="badge ok">on your list: ${esc(item.status || "planned")}</span> <button class="sm" onclick="editRec('items','${item.item_id}')">Update</button>` : oppOpen(o) ? `<button class="sm primary" onclick="applyOpp('${o.opp_id}')">I'm applying</button>` : "";
-  return `<div class="update"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b style="color:var(--evergreen)">${esc(o.title)}</b><div class="hint" style="margin:0">${esc([OKIND[o.kind], o.sponsor, o.amount, REPEATS[o.repeats]].filter(Boolean).join(" · "))}</div></div><div>${dueBadge(o)}</div></div>
+  return `<div class="update"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div>${o.url ? `<a href="${esc(o.url)}" target="_blank" rel="noopener" style="font-weight:700;color:var(--evergreen)">${esc(o.title)} ↗</a>` : `<b style="color:var(--evergreen)">${esc(o.title)}</b>`}<div class="hint" style="margin:0">${esc([OKIND[o.kind], o.sponsor, o.amount, REPEATS[o.repeats]].filter(Boolean).join(" · "))}</div></div><div>${dueBadge(o)}</div></div>
     ${o.opens_on && daysTo(o.opens_on) > 0 ? `<div class="sec">Opens ${fmtD(o.opens_on)}.</div>` : ""}${o.event_on ? `<div class="sec">Event: ${fmtD(o.event_on)}.</div>` : ""}
     ${o.eligibility ? `<div class="sec"><b>Who:</b> ${esc(o.eligibility)}</div>` : ""}${o.notes ? `<div class="sec">${esc(o.notes)}</div>` : ""}${letterLine(o)}
     <div class="no-print" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${o.url ? `<a href="${esc(o.url)}" target="_blank" rel="noopener">Details and how to apply ↗</a>` : ""}${btn}</div></div>`;
@@ -1167,8 +1216,8 @@ function renderOpps(p) {
   const gsl = isGrad(p) ? sortOpps(D.opps.filter(o => o.kind === "grad_school" && gsFits(p, o))) : [];
   return head(p, "Opportunities", `Grants, fellowships, travel awards and conferences open to ${({ phd: "Ph.D. students", ms: "master's students", undergrad: "undergraduates", postdoc: "postdocs" })[audOf(p)] || "lab members"}. Michael keeps this list up to date. Click "I'm applying" to add one to your list; it also shows up on your CV once awarded.`, "") +
     (open.map(o => oppCard(o, p)).join("") || `<div class="card"><div class="empty">Nothing open right now. Check back; Michael adds new ones as they come up.</div></div>`) +
-    (gsl.length ? `<div class="card"><div class="card-head"><h3>Graduate School dates for your graduation semester</h3></div><div class="table-wrap"><table><tbody>${gsl.map(o => `<tr><td>${esc(o.title)}${o.notes ? `<div class="hint" style="margin:0">${esc(o.notes)}</div>` : ""}</td><td class="num">${fmtD(o.due_on)}</td></tr>`).join("")}</tbody></table></div></div>` : "") +
-    (closed.length ? `<div class="card"><div class="card-head"><h3>Recently closed</h3><span class="sub">Most come around again next year</span></div><div class="table-wrap"><table><tbody>${closed.map(o => `<tr><td>${esc(o.title)}<div class="hint" style="margin:0">${esc(o.sponsor || "")}</div></td><td class="num">${fmtD(o.due_on)}</td></tr>`).join("")}</tbody></table></div></div>` : "");
+    (gsl.length ? `<div class="card"><div class="card-head"><h3>Graduate School dates for your graduation semester</h3></div><div class="table-wrap"><table><tbody>${gsl.map(o => `<tr><td>${esc(o.title)}${oppLink(o, "details")}${o.notes ? `<div class="hint" style="margin:0">${esc(o.notes)}</div>` : ""}</td><td class="num">${fmtD(o.due_on)}</td></tr>`).join("")}</tbody></table></div></div>` : "") +
+    (closed.length ? `<div class="card"><div class="card-head"><h3>Recently closed</h3><span class="sub">Most come around again next year</span></div><div class="table-wrap"><table><tbody>${closed.map(o => `<tr><td>${esc(o.title)}${oppLink(o, "details")}<div class="hint" style="margin:0">${esc(o.sponsor || "")}</div></td><td class="num">${fmtD(o.due_on)}</td></tr>`).join("")}</tbody></table></div></div>` : "");
 }
 async function applyOpp(id) {
   const o = D.opps.find(x => x.opp_id === id); if (!o) return;
@@ -1187,12 +1236,12 @@ function comingUpAll() {
   if (!l.length) return "";
   return `<div class="card"><div class="card-head"><h3>Coming up in the next 60 days</h3><a class="sub" onclick="view='opps';render()">All opportunities &amp; dates →</a></div><div class="table-wrap"><table><tbody>${l.map(({ o, who }) => {
     const applying = D.items.filter(i => i.opportunity_id === o.opp_id).map(i => nameOf(i.person_id));
-    return `<tr><td style="width:150px">${dueBadge(o)}</td><td><b>${esc(o.title)}</b><div class="hint" style="margin:0">${o.kind === "grad_school" ? "Graduating " + esc(termName(o.term, o.year)) + ": " : "Eligible: "}${who.map(p => esc(p.name)).join(", ")}${applying.length ? ` · <b>applying:</b> ${applying.map(esc).join(", ")}` : ""}</div></td></tr>`; }).join("")}</tbody></table></div></div>`;
+    return `<tr><td style="width:150px">${dueBadge(o)}</td><td><b>${esc(o.title)}</b>${oppLink(o)}<div class="hint" style="margin:0">${o.kind === "grad_school" ? "Graduating " + esc(termName(o.term, o.year)) + ": " : "Eligible: "}${who.map(p => esc(p.name)).join(", ")}${applying.length ? ` · <b>applying:</b> ${applying.map(esc).join(", ")}` : ""}</div></td></tr>`; }).join("")}</tbody></table></div></div>`;
 }
 function renderOppAdmin() {
   const all = D.opps.slice().sort((a, b) => (a.kind === "grad_school") - (b.kind === "grad_school") || (a.due_on || "9999").localeCompare(b.due_on || "9999"));
   const row = o => { const applying = D.items.filter(i => i.opportunity_id === o.opp_id).map(i => nameOf(i.person_id)); const stale = o.due_on && daysTo(o.due_on) < 0 && (o.repeats === "annual" || o.repeats === "each_semester");
-    return `<tr class="click" onclick="editOpp('${o.opp_id}')"><td>${dueBadge(o)}${stale ? '<div class="hint" style="margin:2px 0 0;color:var(--amber)">update for next round</div>' : ""}</td><td><b>${esc(o.title)}</b>${o.active ? "" : ' <span class="badge">hidden</span>'}${o.needs_letter ? ` <span class="badge warn" title="${esc(o.letter_how || "")}">letter${o.letter_focus ? ": " + esc(FOCUS[o.letter_focus].toLowerCase()) : ""}</span>` : ""}<div class="hint" style="margin:0">${esc([OKIND[o.kind], o.sponsor, o.amount].filter(Boolean).join(" · "))}</div></td><td>${o.kind === "grad_school" ? esc(termName(o.term, o.year)) : (o.audience || []).map(a => AUD[a]).join(", ")}</td><td>${whoFor(o).length}${applying.length ? `<div class="hint" style="margin:0">applying: ${applying.map(esc).join(", ")}</div>` : ""}</td></tr>`; };
+    return `<tr class="click" onclick="editOpp('${o.opp_id}')"><td>${dueBadge(o)}${stale ? '<div class="hint" style="margin:2px 0 0;color:var(--amber)">update for next round</div>' : ""}</td><td><b>${esc(o.title)}</b>${oppLink(o, "link")}${o.active ? "" : ' <span class="badge">hidden</span>'}${o.needs_letter ? ` <span class="badge warn" title="${esc(o.letter_how || "")}">letter${o.letter_focus ? ": " + esc(FOCUS[o.letter_focus].toLowerCase()) : ""}</span>` : ""}<div class="hint" style="margin:0">${esc([OKIND[o.kind], o.sponsor, o.amount].filter(Boolean).join(" · "))}</div></td><td>${o.kind === "grad_school" ? esc(termName(o.term, o.year)) : (o.audience || []).map(a => AUD[a]).join(", ")}</td><td>${whoFor(o).length}${applying.length ? `<div class="hint" style="margin:0">applying: ${applying.map(esc).join(", ")}</div>` : ""}</td></tr>`; };
   const opps = all.filter(o => o.kind !== "grad_school"), gs = all.filter(o => o.kind === "grad_school");
   return `<div class="page-head"><div><h2>Opportunities &amp; dates</h2><p>One list for the whole lab. Each person sees the open ones they're eligible for on their Opportunities tab, and the Graduate School dates feed their milestones. Add things as you hear about them; when a yearly one closes, update its date for the next round.</p></div><div class="tools"><button class="primary" onclick="editOpp()">Add an opportunity</button><button onclick="editOpp(null,true)">Add a Graduate School date</button></div></div>
     <div class="card"><div class="card-head"><h3>Grants, fellowships, awards and conferences</h3></div><div class="table-wrap"><table><thead><tr><th>Due</th><th>Opportunity</th><th>For</th><th>Eligible now</th></tr></thead><tbody>${opps.map(row).join("") || `<tr><td colspan="4" class="empty">Nothing yet.</td></tr>`}</tbody></table></div></div>
