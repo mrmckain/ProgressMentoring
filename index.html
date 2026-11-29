@@ -214,7 +214,7 @@ const SUPABASE_URL = "https://mzawzneyfuxlznukftua.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_oRMONDQM9onsQCZCZ9EKwQ_JDGuOlKB";
 
 let sb = null, currentUser = null, myName = "", isMentor = false;
-const D = { people: [], ms: [], courses: [], papers: [], items: [], updates: [], reviews: [], support: [], letters: [], notes: [], users: [], opps: [], memberships: [] };
+const D = { people: [], ms: [], courses: [], papers: [], items: [], updates: [], reviews: [], support: [], letters: [], notes: [], users: [], opps: [], memberships: [], todos: [] };
 let view = "everyone", personId = null, tab = "overview", cvMode = "cv";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────────────────────────
@@ -369,6 +369,7 @@ async function onSignedIn(user) {
     if (!me) { document.getElementById("nopage-name").textContent = myName; document.getElementById("nopage-screen").classList.remove("hidden"); return; }
     personId = me.person_id; view = "person";
   }
+  if (isMentor) view = "mylist";
   document.getElementById("who-name").textContent = myName;
   document.getElementById("app").classList.remove("hidden");
   render();
@@ -378,10 +379,10 @@ async function doLogout() { await sb.auth.signOut(); location.reload(); }
 // ── Data ──────────────────────────────────────────────────────────────────────────────────────────
 const TABLES = { people: ["pm_people", "person_id"], ms: ["pm_milestones", "milestone_id"], courses: ["pm_courses", "course_id"], papers: ["pm_papers", "paper_id"],
   items: ["pm_items", "item_id"], updates: ["pm_updates", "update_id"], reviews: ["pm_reviews", "review_id"], support: ["pm_support", "support_id"],
-  letters: ["pm_letters", "letter_id"], notes: ["pm_private_notes", "note_id"], memberships: ["pm_memberships", "membership_id"] };
+  letters: ["pm_letters", "letter_id"], notes: ["pm_private_notes", "note_id"], memberships: ["pm_memberships", "membership_id"], todos: ["pm_todos", "todo_id"] };
 async function loadOne(k) { const { data, error } = await sb.from(TABLES[k][0]).select("*"); if (error) { toast("Could not load " + TABLES[k][0] + ": " + error.message, true); return; } D[k] = data || []; }
 async function loadAll() {
-  const ks = Object.keys(TABLES).filter(k => k !== "notes" || isMentor);
+  const ks = Object.keys(TABLES).filter(k => !["notes", "todos"].includes(k) || isMentor);
   await Promise.all(ks.map(loadOne));
   if (isMentor) { const { data } = await sb.from("users").select("user_id, name, email, role"); D.users = data || []; }
   await loadOpps();
@@ -604,20 +605,25 @@ function semesterChecks(p) {
 }
 
 // ── Rendering ───────────────────────────────────────────────────────────────────────────────────
+const topNav = v => [["mylist", "My list"], ["everyone", "Everyone"], ["opps", "Opportunities &amp; dates"]].map(([k, l]) => `<button class="${v === k ? "active" : ""}" onclick="view='${k}';personId=null;render()">${l}</button>`).join("");
 function render() {
   const tabs = document.getElementById("tabs"), main = document.getElementById("main");
   if (view === "everyone") {
-    tabs.innerHTML = `<button class="active">Everyone</button><button onclick="view='opps';render()">Opportunities &amp; dates</button>`;
+    tabs.innerHTML = topNav("everyone");
     main.innerHTML = renderEveryone(); return;
   }
+  if (view === "mylist") {
+    tabs.innerHTML = topNav("mylist");
+    main.innerHTML = renderMyList(); return;
+  }
   if (view === "opps") {
-    tabs.innerHTML = `<button onclick="goEveryone()">Everyone</button><button class="active">Opportunities &amp; dates</button>`;
+    tabs.innerHTML = topNav("opps");
     main.innerHTML = renderOppAdmin(); return;
   }
   const p = P(); if (!p) { view = "everyone"; return render(); }
   const T = [["overview", "Overview"], ["milestones", "Milestones"], ["courses", "Courses"], ["papers", "Papers"], ["activities", "Talks, awards & more"], ["opps", "Opportunities"], ["support", "Support & letters"], ["updates", "Updates"], ["profile", "Profile"], ["cv", "CV"]];
   if (isMentor) T.push(["notes", "My notes"]);
-  tabs.innerHTML = (isMentor ? `<button onclick="goEveryone()">← Everyone</button><span class="sep"></span>` : "") + T.map(([k, l]) => `<button class="${tab === k ? "active" : ""}" onclick="setTab('${k}')">${l}</button>`).join("");
+  tabs.innerHTML = (isMentor ? `<button onclick="view='mylist';personId=null;render()">My list</button><button onclick="goEveryone()">← Everyone</button><span class="sep"></span>` : "") + T.map(([k, l]) => `<button class="${tab === k ? "active" : ""}" onclick="setTab('${k}')">${l}</button>`).join("");
   const fn = { overview: renderOverview, milestones: renderMilestones, courses: renderCourses, papers: renderPapers, activities: renderActivities, opps: renderOpps, support: renderSupport, updates: renderUpdates, profile: renderProfile, cv: renderCV, notes: renderNotes }[tab];
   main.innerHTML = fn(p);
 }
@@ -652,12 +658,13 @@ function renderEveryone() {
   personId = null;
   return head(null, "Everyone", "Each lab member's progress at a glance. Click someone to open their page. They see only their own page; you see everyone's.", `<button class="primary" onclick="editPerson()">Add a person</button>`) +
     (reqs.length ? `<div class="card"><div class="card-head"><h3>Letters you owe</h3><span class="sub">${reqs.length} waiting</span></div><div class="table-wrap"><table><thead><tr><th>Due</th><th>For</th><th>About</th><th>How it's sent</th></tr></thead><tbody>${reqs.slice().sort((a, b) => (a.due_on || "9999").localeCompare(b.due_on || "9999")).map(l => { const d = l.due_on ? daysTo(l.due_on) : null;
-      return `<tr class="click" onclick="openPerson('${l.person_id}');setTab('support')"><td>${l.due_on ? `<span class="badge ${d < 0 ? "bad" : d <= 14 ? "warn" : "blue"}">${fmtD(l.due_on)}${d != null && d >= 0 && d <= 60 ? " · " + d + " days" : d < 0 ? " · late" : ""}</span>` : "—"}</td><td><b>${esc(nameOf(l.person_id))}</b>: ${esc(l.recipient)}${l.status === "writing" ? ' <span class="badge blue">writing</span>' : ""}</td><td>${l.focus ? esc(FOCUS[l.focus]) : "—"}</td><td class="hint" style="margin:0">${esc(l.how || "")}${l.link ? ` <a href="${esc(l.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">link ↗</a>` : ""}</td></tr>`; }).join("")}</tbody></table></div></div>` : "") +
+      return `<tr class="click" onclick="${l.person_id ? `openPerson('${l.person_id}');setTab('support')` : `editLetterAny('${l.letter_id}')`}"><td>${l.due_on ? `<span class="badge ${d < 0 ? "bad" : d <= 14 ? "warn" : "blue"}">${fmtD(l.due_on)}${d != null && d >= 0 && d <= 60 ? " · " + d + " days" : d < 0 ? " · late" : ""}</span>` : "—"}</td><td><b>${esc(whoOf(l))}</b>: ${esc(l.recipient)}${l.status === "writing" ? ' <span class="badge blue">writing</span>' : ""}</td><td>${l.focus ? esc(FOCUS[l.focus]) : "—"}</td><td class="hint" style="margin:0">${esc(l.how || "")}${l.link ? ` <a href="${esc(l.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">link ↗</a>` : ""}</td></tr>`; }).join("")}</tbody></table></div></div>` : "") +
     (unreplied.length ? `<div class="callout info">New updates without a reply: ${[...new Set(unreplied.map(u => u.person_id))].map(id => `<a onclick="openPerson('${id}');setTab('updates')">${esc(nameOf(id))}</a>`).join(" · ")}</div>` : "") +
     meetingsAll() + membershipsDue() + comingUpAll() +
     `<div class="card"><div class="table-wrap"><table><thead><tr><th>Person</th><th>Progress</th><th>Next deadline</th><th>Status</th><th>Time limit</th><th>Last update</th></tr></thead><tbody>${rows || `<tr><td colspan="6" class="empty">No one yet. Add a person to start.</td></tr>`}</tbody></table></div></div>`;
 }
 const nameOf = id => D.people.find(p => p.person_id === id)?.name || "";
+const whoOf = r => r.person_id ? nameOf(r.person_id) : (r.for_name || "");
 
 const REVKIND = { first_semester: "First-semester review", annual: "Committee meeting / annual review", follow_up: "Follow-up meeting", check_in: "Check-in" };
 function upcomingMeetings(p) {
@@ -1286,6 +1293,70 @@ function editOpp(id, gsNew) {
   }, "Save", { left: id ? `<button class="danger left" onclick="delOpp('${id}')">Delete</button>` : "", wide: true });
 }
 async function delOpp(id) { if (!confirm("Delete this from the list? Entries people already added to their own lists stay.")) return; await ok(sb.from("pm_opportunities").delete().eq("opp_id", id)); await loadOpps(); closeModal(); render(); }
+
+// My list (Michael) ------------------------------------------------------------------------------------------
+const LKIND_LABEL = Object.fromEntries([["fellowship", "Fellowship"], ["grant", "Grant"], ["award", "Award"], ["scholarship", "Scholarship"], ["job", "Job"], ["postdoc", "Postdoc"], ["grad_school", "Grad school"], ["med_school", "Med or professional school"], ["internship", "Internship"], ["other", "Other"]]);
+function evalDue(r) { const h = pDate(r.held_on); return h.getMonth() >= 7 ? new Date(h.getFullYear() + 1, 0, 10) : addDays(h, 14); }
+function myTodo() {
+  const out = [];
+  D.letters.filter(l => l.status === "requested" || l.status === "writing").forEach(l => out.push({ due: pDate(l.due_on), kind: "Letter", what: `${l.recipient}${l.focus ? " · about " + FOCUS[l.focus].toLowerCase() : ""}`, who: whoOf(l), hint: l.how, act: `editLetterAny('${l.letter_id}')` }));
+  D.todos.filter(t => !t.done_on).forEach(t => out.push({ due: pDate(t.due_on), kind: "To do", what: t.title, who: whoOf(t), hint: t.notes, act: `editTodo('${t.todo_id}')`, done: `doneTodo('${t.todo_id}')` }));
+  D.reviews.filter(r => pDate(r.held_on) >= TODAY && daysTo(r.held_on) <= 45).forEach(r => out.push({ due: pDate(r.held_on), kind: "Meeting", what: REVKIND[r.kind] + (r.notes ? " · " + r.notes : ""), who: nameOf(r.person_id), act: `openPerson('${r.person_id}');setTab('milestones')` }));
+  D.reviews.filter(r => ["annual", "first_semester"].includes(r.kind) && pDate(r.held_on) <= TODAY && !r.report_sent_on && daysTo(r.held_on) > -400).forEach(r => out.push({ due: evalDue(r), kind: "Evaluation", what: `Written evaluation to the Chair (meeting ${fmtD(r.held_on)})${r.result ? "" : "; record the result too"}`, who: nameOf(r.person_id), act: `openPerson('${r.person_id}');setTab('milestones')` }));
+  const sign = {}; D.ms.filter(m => m.done_on && !m.verified_on && !m.not_needed).forEach(m => sign[m.person_id] = (sign[m.person_id] || 0) + 1);
+  Object.entries(sign).forEach(([pid, n]) => out.push({ due: null, kind: "Sign off", what: `${n} milestone${n > 1 ? "s" : ""} marked done, waiting for your sign-off`, who: nameOf(pid), act: `openPerson('${pid}');setTab('milestones')` }));
+  const ren = D.memberships.filter(m => m.paid_by === "lab" && m.expires_on && daysTo(m.expires_on) <= 60 && daysTo(m.expires_on) >= -90 && !D.memberships.some(x => x !== m && x.person_id === m.person_id && x.society === m.society && x.expires_on > m.expires_on));
+  if (ren.length) out.push({ due: pDate(ren.map(m => m.expires_on).sort()[0]), kind: "Renew", what: `${ren.length} lab-paid society membership${ren.length > 1 ? "s" : ""} (${[...new Set(ren.map(m => m.society))].join(", ")})`, who: [...new Set(ren.map(m => nameOf(m.person_id)))].join(", "), act: `goEveryone()` });
+  return out.sort((a, b) => (a.due ? a.due.getTime() : 9e15) - (b.due ? b.due.getTime() : 9e15));
+}
+function renderMyList() {
+  const todo = myTodo();
+  const written = D.letters.filter(l => l.status === "written").sort((a, b) => (b.sent_on || "0").localeCompare(a.sent_on || "0"));
+  const yr = String(yearNow), thisYear = written.filter(l => (l.sent_on || "").startsWith(yr));
+  const people = new Set(thisYear.map(whoOf));
+  const doneTodos = D.todos.filter(t => t.done_on && daysTo(t.done_on) >= -90).sort((a, b) => b.done_on.localeCompare(a.done_on));
+  const badge = d => { if (!d) return `<span class="badge">no date</span>`; const n = daysTo(d); return `<span class="badge ${n < 0 ? "bad" : n <= 7 ? "warn" : "blue"}">${fmtD(d)}${n < 0 ? " · late" : n === 0 ? " · today" : n === 1 ? " · tomorrow" : n <= 30 ? " · " + n + " days" : ""}</span>`; };
+  return `<div class="page-head"><div><h2>My list</h2><p>What you're doing for people and what's coming up, across the lab and beyond it. Letters for anyone you write for, students or not, go here too.</p></div><div class="tools"><button onclick="editTodo()">Add a to-do</button><button class="primary" onclick="editLetterAny()">Log a letter</button></div></div>
+    <div class="tiles"><div class="tile"><div class="k">To do</div><div class="v">${todo.length}</div><div class="s">${todo.filter(t => t.due && daysTo(t.due) <= 7).length} in the next week</div></div>
+      <div class="tile"><div class="k">Letters in ${yr}</div><div class="v">${thisYear.length}</div><div class="s">for ${people.size} ${people.size === 1 ? "person" : "people"}</div></div>
+      <div class="tile"><div class="k">Letters owed</div><div class="v">${D.letters.filter(l => l.status === "requested" || l.status === "writing").length}</div><div class="s">requested or in progress</div></div></div>
+    <div class="card"><div class="card-head"><h3>To do</h3><span class="sub">Letters, meetings, evaluations, sign-offs and renewals, by date</span></div><div class="table-wrap"><table><tbody>
+    ${todo.map(t => `<tr class="click" onclick="${t.act}"><td style="width:170px">${badge(t.due)}</td><td><span class="badge">${t.kind}</span> <b>${esc(t.who || "")}</b>${t.who ? ": " : ""}${esc(t.what)}${t.hint ? `<div class="hint" style="margin:0">${esc(t.hint)}</div>` : ""}</td><td class="num">${t.done ? `<button class="sm" onclick="event.stopPropagation();${t.done}">Done</button>` : ""}</td></tr>`).join("") || `<tr><td class="empty">Nothing waiting on you.</td></tr>`}
+    </tbody></table></div></div>
+    <div class="card"><div class="card-head"><h3>Letters you've written</h3><span class="sub">${written.length} in all</span></div><div class="table-wrap"><table><thead><tr><th>Sent</th><th>For</th><th>Where</th><th>Kind</th><th>Outcome</th></tr></thead><tbody>
+    ${written.map(l => `<tr class="click" onclick="editLetterAny('${l.letter_id}')"><td>${fmtD(l.sent_on) || "—"}</td><td><b>${esc(whoOf(l))}</b>${l.person_id ? "" : ' <span class="badge">not in the lab</span>'}</td><td>${esc(l.recipient)}${l.purpose ? `<div class="hint" style="margin:0">${esc(l.purpose)}</div>` : ""}</td><td>${esc(LKIND_LABEL[l.kind] || "")}</td><td>${esc({ pending: "waiting to hear", awarded: "awarded", accepted: "accepted / hired", not_selected: "not selected", unknown: "unknown" }[l.outcome] || "")}</td></tr>`).join("") || `<tr><td colspan="5" class="empty">No letters logged yet.</td></tr>`}
+    </tbody></table></div></div>
+    ${doneTodos.length ? `<div class="card"><div class="card-head"><h3>Done lately</h3></div><div class="table-wrap"><table><tbody>${doneTodos.map(t => `<tr class="click" onclick="editTodo('${t.todo_id}')"><td style="width:120px">${fmtD(t.done_on)}</td><td><b>${esc(whoOf(t))}</b>${whoOf(t) ? ": " : ""}${esc(t.title)}</td></tr>`).join("")}</tbody></table></div></div>` : ""}`;
+}
+function whoPicker(r) {
+  const ppl = D.people.slice().sort((a, b) => a.name.localeCompare(b.name));
+  return `<div><label>For</label><select id="w-pid" onchange="document.getElementById('w-name-box').style.display=this.value?'none':''"><option value="">Someone outside the lab</option>${ppl.map(p => `<option value="${p.person_id}" ${r.person_id === p.person_id ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></div>
+    <div id="w-name-box" style="${r.person_id ? "display:none" : ""}"><label>Their name</label><input id="w-name" value="${esc(r.for_name || "")}" placeholder="First Last"></div>`;
+}
+const readWho = () => { const pid = document.getElementById("w-pid").value || null, nm = document.getElementById("w-name").value.trim() || null; return pid ? { person_id: pid, for_name: null } : { person_id: null, for_name: nm }; };
+function editLetterAny(id) {
+  const row = id ? D.letters.find(l => l.letter_id === id) : { status: "written", sent_on: iso(TODAY) };
+  const fields = FIELDS.letters.fields;
+  modal(id ? "Letter" : "Log a letter", `<div class="grid">${whoPicker(row)}${fields.map(f => fieldHTML(f, row[f.k] ?? f.def)).join("")}</div>`, async () => {
+    const w = readWho(); if (!w.person_id && !w.for_name) return mErr("Pick a lab member or type the person's name.");
+    const v = { ...w };
+    for (const f of fields) { const e = document.getElementById("f-" + f.k); let x = e.value.trim(); if (x === "") x = null; if (f.req && x == null) return mErr(`${f.l} is needed.`); v[f.k] = x; }
+    if (id) await ok(sb.from("pm_letters").update(v).eq("letter_id", id)); else await ok(sb.from("pm_letters").insert(v));
+    await loadOne("letters"); closeModal(); render(); toast("Saved");
+  }, "Save", { wide: true, left: id ? `<button class="danger left" onclick="delLetterAny('${id}')">Delete</button>` : "" });
+}
+async function delLetterAny(id) { if (!confirm("Delete this letter from the log?")) return; await ok(sb.from("pm_letters").delete().eq("letter_id", id)); await loadOne("letters"); closeModal(); render(); }
+function editTodo(id) {
+  const t = id ? D.todos.find(x => x.todo_id === id) : {};
+  modal(id ? "To-do" : "Add a to-do", `<div class="grid"><div class="full"><label>What needs doing</label><input id="t-title" value="${esc(t.title || "")}" placeholder="Read Seema's progress report"></div>${whoPicker(t)}<div><label>Due</label><input type="date" id="t-due" value="${t.due_on || ""}"></div><div><label>Done on</label><input type="date" id="t-done" value="${t.done_on || ""}"></div><div class="full"><label>Notes</label><textarea id="t-notes">${esc(t.notes || "")}</textarea></div></div>`, async () => {
+    const title = val("t-title"); if (!title) return mErr("Say what needs doing.");
+    const v = { title, ...readWho(), due_on: val("t-due"), done_on: val("t-done"), notes: val("t-notes") };
+    if (id) await ok(sb.from("pm_todos").update(v).eq("todo_id", id)); else await ok(sb.from("pm_todos").insert(v));
+    await loadOne("todos"); closeModal(); render(); toast("Saved");
+  }, "Save", { left: id ? `<button class="danger left" onclick="delTodo('${id}')">Delete</button>` : "" });
+}
+async function doneTodo(id) { await ok(sb.from("pm_todos").update({ done_on: iso(TODAY) }).eq("todo_id", id)); await loadOne("todos"); render(); toast("Done"); }
+async function delTodo(id) { if (!confirm("Delete this to-do?")) return; await ok(sb.from("pm_todos").delete().eq("todo_id", id)); await loadOne("todos"); closeModal(); render(); }
 
 // Private notes --------------------------------------------------------------------------------------------
 function renderNotes(p) {
