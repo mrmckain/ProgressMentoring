@@ -609,12 +609,16 @@ function semesterChecks(p) {
 }
 
 // ── Rendering ───────────────────────────────────────────────────────────────────────────────────
-const topNav = v => [["mylist", "My list"], ["everyone", "Everyone"], ["opps", "Opportunities &amp; dates"]].map(([k, l]) => `<button class="${v === k ? "active" : ""}" onclick="view='${k}';personId=null;render()">${l}</button>`).join("");
+const topNav = v => [["mylist", "My list"], ["everyone", "Everyone"], ["output", "Lab output"], ["opps", "Opportunities &amp; dates"]].map(([k, l]) => `<button class="${v === k ? "active" : ""}" onclick="view='${k}';personId=null;render()">${l}</button>`).join("");
 function render() {
   const tabs = document.getElementById("tabs"), main = document.getElementById("main");
   if (view === "everyone") {
     tabs.innerHTML = topNav("everyone");
     main.innerHTML = renderEveryone(); return;
+  }
+  if (view === "output") {
+    tabs.innerHTML = topNav("output");
+    main.innerHTML = renderOutput(); return;
   }
   if (view === "mylist") {
     tabs.innerHTML = topNav("mylist");
@@ -752,6 +756,7 @@ function renderOverview(p) {
       <div class="table-wrap"><table><tbody>${next.map(s => `<tr><td>${esc(s.title)}${s.optional ? ' <span class="badge">optional</span>' : ""}</td><td class="num">${s.due ? fmtD(s.due) : ""}<br>${stateBadge(s)}</td></tr>`).join("") || `<tr><td class="empty">Everything's done.</td></tr>`}</tbody></table></div></div>
     <div class="card"><div class="card-head"><h3>Latest update</h3><a onclick="setTab('updates')" class="sub">All updates →</a></div><div class="card-body">${latestUpdate()}</div></div>
   </div>
+  ${(() => { const n = mine("papers").filter(x => paperMissing(x).length).length + mine("items").filter(i => itemMissing(i).length).length; return n ? `<div class="callout no-print">${n} paper${n > 1 ? "s and presentations" : " or presentation"} still need${n > 1 ? "" : "s"} an abstract or author list. Michael uses these for reports, so add them on the Papers and Talks tabs.</div>` : ""; })()}
   ${applicationsCard(p)}
   ${comingUpFor(p)}`;
 }
@@ -883,6 +888,7 @@ const FIELDS = {
     { k: "transfer", l: "Transfer credit from another school", t: "check" }, { k: "institution", l: "School (transfer only)" }, { k: "notes", l: "Notes", t: "area", full: true }] },
   papers: { title: "Paper", fields: [
     { k: "title", l: "Title", req: true, full: true }, { k: "authors", l: "Authors, in order", ph: "Smith J, McKain MR", full: true },
+    { k: "abstract", l: "Abstract (paste it once it's submitted)", t: "area", full: true },
     { k: "role", l: "Your role", t: "select", o: [["first", "First author"], ["co_first", "Co-first author"], ["coauthor", "Coauthor"], ["senior", "Senior author"], ["corresponding", "Corresponding author"]], def: "first" },
     { k: "status", l: "Status", t: "select", o: [["idea", "Idea"], ["in_prep", "In prep"], ["submitted", "Submitted"], ["in_review", "In review"], ["revision", "Revising"], ["accepted", "Accepted"], ["published", "Published"], ["preprint", "Preprint"]], def: "in_prep" },
     { k: "journal", l: "Journal" }, { k: "year", l: "Year", t: "number" }, { k: "doi", l: "DOI" }, { k: "submitted_on", l: "Submitted", t: "date" }, { k: "published_on", l: "Published", t: "date" },
@@ -892,7 +898,10 @@ const FIELDS = {
     { k: "org", l: "Meeting, funder, course or group" }, { k: "role", l: "Your role", ph: "Presenter, PI, TA…" },
     { k: "status", l: "Status", t: "select", o: [["", "—"], ["planned", "Planned"], ["applied", "Applied"], ["awarded", "Awarded"], ["declined", "Not funded"], ["done", "Done"]] },
     { k: "start_date", l: "Date (or start)", t: "date" }, { k: "end_date", l: "End date", t: "date" }, { k: "amount", l: "Amount ($)", t: "number" },
-    { k: "location", l: "Location" }, { k: "url", l: "Link" }, { k: "notes", l: "Notes", t: "area", full: true }] },
+    { k: "location", l: "Location" }, { k: "url", l: "Link" },
+    { k: "authors", l: "Authors / people on it, in order (talks and posters)", ph: "Abdollahi S, McKain MR", full: true },
+    { k: "abstract", l: "Abstract or short description (talks and posters)", t: "area", full: true },
+    { k: "notes", l: "Notes", t: "area", full: true }] },
   reviews: { title: "Review", fields: [
     { k: "kind", l: "Kind", t: "select", o: [["annual", "Committee meeting / annual review"], ["first_semester", "First-semester review"], ["follow_up", "Follow-up meeting"], ["check_in", "Check-in"]], def: "annual" },
     { k: "held_on", l: "Date (held or scheduled)", t: "date", req: true }, { k: "result", l: "Result", t: "select", o: [["", "—"], ["pass", "Pass"], ["probationary", "Probationary pass"], ["fail", "Fail"]], mentor: true },
@@ -965,7 +974,7 @@ function renderPapers(p) {
   return head(p, "Papers", "Every paper you're on, from ideas to published. Keep the status current; it feeds your CV and Michael's letters.", `<button class="primary" onclick="editRec('papers')">Add a paper</button>`) +
     (p.position === "phd" ? `<div class="callout ${fa ? "info" : ""}">${fa ? "✓ You have a first-author paper submitted. That meets the Ph.D. requirement for the defense." : "Ph.D. requirement: at least one first-author manuscript with data from your Ph.D. must be submitted to a peer-reviewed journal before your defense."}</div>` : "") +
     `<div class="card"><div class="table-wrap"><table><thead><tr><th>Paper</th><th>Your role</th><th>Status</th><th>Journal</th><th class="num">Year</th></tr></thead><tbody>
-    ${pp.map(x => `<tr class="click" onclick="editRec('papers','${x.paper_id}')"><td><b>${esc(x.title)}</b>${x.authors ? `<div class="hint" style="margin:0">${esc(x.authors)}</div>` : ""}${x.doi ? `<div class="hint" style="margin:0">doi: ${esc(x.doi)}</div>` : ""}</td><td>${ROLE[x.role]}</td><td><span class="badge ${PSTAT[x.status][0]}">${PSTAT[x.status][1]}</span></td><td>${esc(x.journal || "")}</td><td class="num">${x.year || ""}</td></tr>`).join("") || `<tr><td colspan="5" class="empty">No papers yet.</td></tr>`}
+    ${pp.map(x => `<tr class="click" onclick="editRec('papers','${x.paper_id}')"><td><b>${esc(x.title)}</b>${missingBadge(paperMissing(x))}${x.authors ? `<div class="hint" style="margin:0">${esc(x.authors)}</div>` : ""}${x.doi ? `<div class="hint" style="margin:0">doi: ${esc(x.doi)}</div>` : ""}</td><td>${ROLE[x.role]}</td><td><span class="badge ${PSTAT[x.status][0]}">${PSTAT[x.status][1]}</span></td><td>${esc(x.journal || "")}</td><td class="num">${x.year || ""}</td></tr>`).join("") || `<tr><td colspan="5" class="empty">No papers yet.</td></tr>`}
     </tbody></table></div></div>`;
 }
 
@@ -979,7 +988,7 @@ function renderActivities(p) {
       const total = kinds.includes("grant") ? list.filter(i => i.status === "awarded" || i.status === "done" || !i.status).reduce((s, i) => s + (+i.amount || 0), 0) : 0;
       const subN = kinds.includes("grant") ? submitted(list) : [];
       return `<div class="card"><div class="card-head"><h3>${g}</h3><div class="tools">${subN.length ? `<span class="sub">${subN.length} applied · ${subN.filter(i => i.status === "awarded").length} funded · every application counts</span>` : ""}${total ? `<span class="sub">${money(total)} won</span>` : ""}<button class="sm" onclick="editRec('items',null,{kind:'${kinds[0]}'})">Add</button></div></div>
-      <div class="table-wrap"><table><tbody>${list.map(i => `<tr class="click" onclick="editRec('items','${i.item_id}')"><td style="width:120px">${fmtMY(i.start_date)}</td><td><b>${esc(i.title)}</b><div class="hint" style="margin:0">${esc([KINDS[i.kind], i.org, i.role, i.location].filter(Boolean).join(" · "))}</div></td><td>${i.status ? `<span class="badge ${i.status === "awarded" || i.status === "done" ? "ok" : i.status === "declined" ? "" : "blue"}">${esc({ planned: "planned", applied: "applied", awarded: "awarded", declined: "not funded", done: "done" }[i.status])}</span>` : ""}</td><td class="num">${money(i.amount)}</td></tr>`).join("") || `<tr><td class="empty">Nothing yet.</td></tr>`}</tbody></table></div></div>`;
+      <div class="table-wrap"><table><tbody>${list.map(i => `<tr class="click" onclick="editRec('items','${i.item_id}')"><td style="width:120px">${fmtMY(i.start_date)}</td><td><b>${esc(i.title)}</b>${missingBadge(itemMissing(i))}<div class="hint" style="margin:0">${esc([KINDS[i.kind], i.org, i.role, i.location].filter(Boolean).join(" · "))}</div>${i.authors ? `<div class="hint" style="margin:0">${esc(i.authors)}</div>` : ""}</td><td>${i.status ? `<span class="badge ${i.status === "awarded" || i.status === "done" ? "ok" : i.status === "declined" ? "" : "blue"}">${esc({ planned: "planned", applied: "applied", awarded: "awarded", declined: "not funded", done: "done" }[i.status])}</span>` : ""}</td><td class="num">${money(i.amount)}</td></tr>`).join("") || `<tr><td class="empty">Nothing yet.</td></tr>`}</tbody></table></div></div>`;
     }).join("");
 }
 
@@ -1200,7 +1209,7 @@ function renderCV(p) {
     ${p.research_summary ? `<h2>Research</h2><p>${esc(p.research_summary)}</p>` : ""}
     ${sec("Publications", c.papers, x => `<p>${esc(cite(x))}</p>`)}
     ${sec("Grants and fellowships", c.grants, itemRow)}${sec("Awards and honors", c.awards, itemRow)}
-    ${sec("Presentations", c.talks, i => `<div class="row"><div class="when">${esc(when(i))}</div><div>${esc(i.title)}. ${esc(i.org || "")}${i.location ? ", " + esc(i.location) : ""} (${i.kind === "poster" ? "poster" : "talk"}).</div></div>`)}
+    ${sec("Presentations", c.talks, i => `<div class="row"><div class="when">${esc(when(i))}</div><div>${i.authors ? esc(i.authors) + ". " : ""}${esc(i.title)}. ${esc(i.org || "")}${i.location ? ", " + esc(i.location) : ""} (${i.kind === "poster" ? "poster" : "talk"}).</div></div>`)}
     ${sec("Teaching", c.teaching, itemRow)}${sec("Mentoring", c.mentoring, itemRow)}${sec("Service and outreach", c.service, itemRow)}
     ${sec("Training and fieldwork", c.training, itemRow)}${c.skills.length ? `<h2>Skills</h2><p>${c.skills.map(s => esc(s.title)).join("; ")}</p>` : ""}</div>`;
   const toggle = isMentor ? `<button class="${cvMode === "cv" ? "primary" : ""}" onclick="cvMode='cv';render()">CV</button><button class="${cvMode === "brief" ? "primary" : ""}" onclick="cvMode='brief';render()">Letter brief</button>` : "";
@@ -1238,6 +1247,10 @@ function briefText(p) {
 }
 
 // Opportunities & dates ------------------------------------------------------------------------------
+const PRES_KINDS = ["talk", "poster"];
+const paperMissing = x => SUBMITTED.includes(x.status) ? [!x.abstract && "abstract", !x.authors && "authors"].filter(Boolean) : [];
+const itemMissing = i => PRES_KINDS.includes(i.kind) ? [!i.abstract && "abstract", !i.authors && "authors"].filter(Boolean) : [];
+const missingBadge = m => m.length ? ` <span class="badge warn" title="Add these so Michael has them for reports">needs ${m.join(" and ")}</span>` : "";
 const FUNDING_KINDS = ["grant", "fellowship", "travel_award", "award"];
 const submitted = l => l.filter(i => FUNDING_KINDS.includes(i.kind) && ["applied", "awarded", "declined"].includes(i.status));
 const FOCUS = { research: "Their research", person: "Them as a person", both: "Research and person" };
@@ -1564,6 +1577,36 @@ function travelCard(rows, showWho) {
   return `<div class="card">${head}<div class="table-wrap"><table><thead><tr><th>Dates</th>${showWho ? "<th>Who</th>" : ""}<th>Event</th><th>Status</th><th class="num">Lab funds</th><th>Other funding</th></tr></thead><tbody>
     ${rows.map(t => { const st = TRST[t.status] || ["", t.status || ""]; return `<tr><td style="white-space:nowrap">${fmtD(t.start_date)}${t.end_date && t.end_date !== t.start_date ? `<div class="hint" style="margin:0">to ${fmtD(t.end_date)}</div>` : ""}</td>${showWho ? `<td><b>${esc(t.requested_by_name || "")}</b></td>` : ""}<td><b>${esc(t.event_name || "")}</b>${t.location ? `<div class="hint" style="margin:0">${esc(t.location)}</div>` : ""}${t.presenting && t.presenting !== "no" ? `<div class="hint" style="margin:0">Presenting: ${esc(t.presenting)}${t.presentation_title ? ", " + esc(t.presentation_title) : ""}</div>` : ""}</td><td><span class="badge ${st[0]}">${esc(st[1])}</span></td><td class="num">${money(t.actual_cost ?? t.approved_amount ?? t.est_total) || "—"}<div class="hint" style="margin:0">${t.actual_cost != null ? "spent" : t.approved_amount != null ? "approved" : t.est_total != null ? "estimated" : ""}${t.accounts?.name ? " · " + esc(t.accounts.name) : ""}</div></td><td>${esc(t.other_funding || "")}${t.other_funding_amount ? `<div class="hint" style="margin:0">${money(t.other_funding_amount)}</div>` : ""}</td></tr>`; }).join("")}
     </tbody></table></div></div>`;
+}
+
+// Lab output: every paper and presentation across the lab, for reports ------------------------------------------
+let outYear = String(yearNow);
+function outputRows() {
+  const yr = d => String(d || "").slice(0, 4);
+  const papers = D.papers.filter(x => x.status !== "idea").map(x => ({ type: "Paper", who: nameOf(x.person_id), title: x.title, authors: x.authors || "", venue: x.journal || "", status: PSTAT[x.status][1], date: x.published_on || x.submitted_on || (x.year ? x.year + "-01-01" : ""), year: x.year ? String(x.year) : yr(x.published_on || x.submitted_on), abstract: x.abstract || "", doi: x.doi || "", missing: paperMissing(x) }));
+  const pres = D.items.filter(i => PRES_KINDS.includes(i.kind)).map(i => ({ type: i.kind === "poster" ? "Poster" : "Talk", who: nameOf(i.person_id), title: i.title, authors: i.authors || "", venue: [i.org, i.location].filter(Boolean).join(", "), status: i.status || "", date: i.start_date || "", year: yr(i.start_date), abstract: i.abstract || "", doi: "", missing: itemMissing(i) }));
+  return [...papers, ...pres].filter(r => outYear === "all" || r.year === outYear).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+}
+function renderOutput() {
+  const rows = outputRows(), years = [...new Set([...D.papers.map(x => String(x.year || (x.published_on || x.submitted_on || "").slice(0, 4))), ...D.items.filter(i => PRES_KINDS.includes(i.kind)).map(i => (i.start_date || "").slice(0, 4))].filter(Boolean))].sort().reverse();
+  if (!years.includes(String(yearNow))) years.unshift(String(yearNow));
+  const missing = rows.filter(r => r.missing.length).length;
+  const table = (label, list) => list.length ? `<div class="card"><div class="card-head"><h3>${label}</h3><span class="sub">${list.length}</span></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Who</th><th>Title, authors and abstract</th><th>Where</th><th>Status</th></tr></thead><tbody>
+    ${list.map(r => `<tr><td style="white-space:nowrap">${fmtD(r.date) || r.year || "—"}</td><td>${esc(r.who)}</td><td><b>${esc(r.title)}</b>${missingBadge(r.missing)}${r.authors ? `<div class="hint" style="margin:0">${esc(r.authors)}</div>` : ""}${r.abstract ? `<details style="margin-top:4px"><summary class="hint" style="cursor:pointer">Abstract</summary><div style="font-size:13px;white-space:pre-wrap;margin-top:4px">${esc(r.abstract)}</div></details>` : ""}</td><td>${esc(r.venue)}${r.doi ? `<div class="hint" style="margin:0">doi: ${esc(r.doi)}</div>` : ""}</td><td>${esc(r.status)}</td></tr>`).join("")}</tbody></table></div></div>` : "";
+  return `<div class="page-head"><div><h2>Lab output</h2><p>Every paper, talk and poster from the lab, with authors and abstracts, for your annual reports, CV, grant progress reports and letters. Students fill these in on their own pages.</p></div>
+    <div class="tools"><select onchange="outYear=this.value;render()">${years.map(y => `<option value="${y}" ${outYear === y ? "selected" : ""}>${y}</option>`).join("")}<option value="all" ${outYear === "all" ? "selected" : ""}>All years</option></select><button onclick="copyText(outputText())">Copy as text</button><button class="primary" onclick="downloadOutput()">Download spreadsheet</button></div></div>
+    ${missing ? `<div class="callout">${missing} entr${missing > 1 ? "ies are" : "y is"} missing an abstract or author list (marked below). The students see a reminder on their pages.</div>` : ""}
+    ${table("Papers", rows.filter(r => r.type === "Paper"))}${table("Talks and posters", rows.filter(r => r.type !== "Paper"))}
+    ${rows.length ? "" : `<div class="card"><div class="empty">Nothing recorded for ${outYear === "all" ? "any year" : outYear} yet.</div></div>`}`;
+}
+function outputText() {
+  return outputRows().map(r => `${r.type} (${r.status || "—"}${r.date ? ", " + fmtD(r.date) : ""}) · ${r.who}\n${r.authors ? r.authors + ". " : ""}${r.title}.${r.venue ? " " + r.venue + "." : ""}${r.doi ? " doi:" + r.doi : ""}${r.abstract ? "\nAbstract: " + r.abstract : ""}`).join("\n\n");
+}
+function downloadOutput() {
+  const cell = v => { const s = String(v ?? ""); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const rows = outputRows(), cols = ["type", "who", "date", "title", "authors", "venue", "status", "doi", "abstract"];
+  const csv = [cols.join(","), ...rows.map(r => cols.map(c => cell(r[c])).join(","))].join("\n");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = `mckain-lab-output-${outYear}.csv`; a.click();
 }
 
 // Private notes --------------------------------------------------------------------------------------------
