@@ -377,6 +377,23 @@ async function onSignedIn(user) {
   render();
 }
 async function doLogout() { await sb.auth.signOut(); location.reload(); }
+// Keep the page current: reload the data when you come back to the tab (and every 5 minutes while it's open),
+// so new requests and changes show up without a manual refresh. Skipped while a form is open or you're typing.
+let lastLoad = Date.now(), refreshing = false;
+async function refreshIfStale(maxAgeMs) {
+  if (!currentUser || refreshing || document.hidden || document.getElementById("app").classList.contains("hidden")) return;
+  if (Date.now() - lastLoad < maxAgeMs) return;
+  if (document.getElementById("modal-host").innerHTML.trim()) return;
+  const a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+  refreshing = true;
+  try {
+    await loadAll(); lastLoad = Date.now();
+    if (!document.getElementById("modal-host").innerHTML.trim()) { const y = window.scrollY; render(); window.scrollTo(0, y); }
+  } finally { refreshing = false; }
+}
+document.addEventListener("visibilitychange", () => refreshIfStale(30e3));
+window.addEventListener("focus", () => refreshIfStale(30e3));
+setInterval(() => refreshIfStale(5 * 60e3), 60e3);
 
 // ── Data ──────────────────────────────────────────────────────────────────────────────────────────
 const TABLES = { people: ["pm_people", "person_id"], ms: ["pm_milestones", "milestone_id"], courses: ["pm_courses", "course_id"], papers: ["pm_papers", "paper_id"],
