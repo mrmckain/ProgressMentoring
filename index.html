@@ -214,7 +214,7 @@ const SUPABASE_URL = "https://mzawzneyfuxlznukftua.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_oRMONDQM9onsQCZCZ9EKwQ_JDGuOlKB";
 
 let sb = null, currentUser = null, myName = "", isMentor = false;
-const D = { people: [], ms: [], courses: [], papers: [], items: [], updates: [], reviews: [], support: [], letters: [], notes: [], users: [], opps: [], memberships: [], todos: [], committees: [], cmeetings: [], requests: [], travel: [] };
+const D = { people: [], ms: [], courses: [], papers: [], items: [], updates: [], reviews: [], support: [], letters: [], notes: [], users: [], opps: [], memberships: [], todos: [], committees: [], cmeetings: [], requests: [], travel: [], ones: [], onenotes: [] };
 let view = "everyone", personId = null, tab = "overview", cvMode = "cv";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────────────────────────
@@ -398,10 +398,10 @@ setInterval(() => refreshIfStale(5 * 60e3), 60e3);
 // ── Data ──────────────────────────────────────────────────────────────────────────────────────────
 const TABLES = { people: ["pm_people", "person_id"], ms: ["pm_milestones", "milestone_id"], courses: ["pm_courses", "course_id"], papers: ["pm_papers", "paper_id"],
   items: ["pm_items", "item_id"], updates: ["pm_updates", "update_id"], reviews: ["pm_reviews", "review_id"], support: ["pm_support", "support_id"],
-  letters: ["pm_letters", "letter_id"], notes: ["pm_private_notes", "note_id"], memberships: ["pm_memberships", "membership_id"], todos: ["pm_todos", "todo_id"], committees: ["pm_committees", "committee_id"], cmeetings: ["pm_committee_meetings", "meeting_id"], requests: ["pm_requests", "request_id"] };
+  letters: ["pm_letters", "letter_id"], notes: ["pm_private_notes", "note_id"], memberships: ["pm_memberships", "membership_id"], todos: ["pm_todos", "todo_id"], committees: ["pm_committees", "committee_id"], cmeetings: ["pm_committee_meetings", "meeting_id"], requests: ["pm_requests", "request_id"], ones: ["pm_one_on_ones", "meeting_id"], onenotes: ["pm_one_on_one_notes", "meeting_id"] };
 async function loadOne(k) { const { data, error } = await sb.from(TABLES[k][0]).select("*"); if (error) { toast("Could not load " + TABLES[k][0] + ": " + error.message, true); return; } D[k] = data || []; }
 async function loadAll() {
-  const ks = Object.keys(TABLES).filter(k => !["notes", "todos", "committees", "cmeetings"].includes(k) || isMentor);
+  const ks = Object.keys(TABLES).filter(k => !["notes", "todos", "committees", "cmeetings", "onenotes"].includes(k) || isMentor);
   await Promise.all(ks.map(loadOne));
   if (isMentor) { const { data } = await sb.from("users").select("user_id, name, email, role"); D.users = data || []; }
   await loadOpps();
@@ -648,10 +648,10 @@ function render() {
     main.innerHTML = renderOppAdmin(); return;
   }
   const p = P(); if (!p) { view = "everyone"; return render(); }
-  const T = [["overview", "Overview"], ["milestones", "Milestones"], ["courses", "Courses"], ["papers", "Papers"], ["activities", "Talks, awards & more"], ["opps", "Opportunities"], ["support", "Support & letters"], ["updates", "Updates"], ["profile", "Profile"], ["cv", "CV"]];
+  const T = [["overview", "Overview"], ["milestones", "Milestones"], ["courses", "Courses"], ["papers", "Papers"], ["activities", "Talks, awards & more"], ["opps", "Opportunities"], ["support", "Support & letters"], ["updates", "Updates"], ["ones", "One-on-ones"], ["profile", "Profile"], ["cv", "CV"]];
   if (isMentor) T.push(["notes", "My notes"]);
   tabs.innerHTML = (isMentor ? `<button onclick="view='mylist';personId=null;render()">My list</button><button onclick="goEveryone()">← Everyone</button><span class="sep"></span>` : "") + T.map(([k, l]) => `<button class="${tab === k ? "active" : ""}" onclick="setTab('${k}')">${l}</button>`).join("");
-  const fn = { overview: renderOverview, milestones: renderMilestones, courses: renderCourses, papers: renderPapers, activities: renderActivities, opps: renderOpps, support: renderSupport, updates: renderUpdates, profile: renderProfile, cv: renderCV, notes: renderNotes }[tab];
+  const fn = { overview: renderOverview, milestones: renderMilestones, courses: renderCourses, papers: renderPapers, activities: renderActivities, opps: renderOpps, support: renderSupport, updates: renderUpdates, profile: renderProfile, cv: renderCV, notes: renderNotes, ones: renderOnes }[tab];
   main.innerHTML = fn(p);
 }
 function setTab(t) { tab = t; render(); window.scrollTo(0, 0); }
@@ -675,7 +675,7 @@ function renderEveryone() {
     const tl = timeLimit(p), lastU = D.updates.filter(u => u.person_id === p.person_id).map(u => u.created_at).sort().pop();
     const cur = currentSemNo(p);
     rows += `<tr class="click" onclick="openPerson('${p.person_id}')">
-      <td><b>${esc(p.name)}</b>${p.status !== "active" ? ` <span class="badge">${esc(p.status)}</span>` : ""}${p.user_id || isDone(p) ? "" : ` <span class="badge warn" title="Not linked to a Muninn account, so they can't sign in yet">no sign-in</span>`}<div class="hint" style="margin:0">${esc(POS_SHORT[p.position])}${isGrad(p) && cur ? ` · semester ${cur}` : ""}</div>${degreesOf(p).length ? `<div class="hint" style="margin:0">${degreesOf(p).map(d => esc(degreeShort(d))).join(" · ")}</div>` : ""}</td>
+      <td><b>${esc(p.name)}</b>${p.status !== "active" ? ` <span class="badge">${esc(p.status)}</span>` : ""}${p.user_id || isDone(p) ? "" : ` <span class="badge warn" title="Not linked to a Muninn account, so they can't sign in yet">no sign-in</span>`}<div class="hint" style="margin:0">${esc(POS_SHORT[p.position])}${isGrad(p) && cur ? ` · semester ${cur}` : ""}</div>${isDone(p) ? "" : `<div class="hint" style="margin:0">${p.one_on_one_day ? "1:1 " + esc(oneSched(p, true)) : "no one-on-one set"}${(f => f && f !== "on_track" ? ` <span class="badge ${FLAG[f][0]}">${FLAG[f][1]}</span>` : "")(lastFlag(p.person_id))}</div>`}${degreesOf(p).length ? `<div class="hint" style="margin:0">${degreesOf(p).map(d => esc(degreeShort(d))).join(" · ")}</div>` : ""}</td>
       ${isDone(p) ? `<td colspan="4" class="hint">${p.status === "left" ? "Left the lab" : p.status === "graduated" ? "Graduated" : "Alumni"}: no progress tracking</td>` : `<td><div class="bar"><div style="width:${pct}%"></div></div><div class="hint" style="margin:2px 0 0">${pct}%</div></td>
       <td>${next ? `${esc(next.title)}<div class="hint" style="margin:0">${fmtD(next.due)}</div>` : "—"}</td>
       <td>${over ? `<span class="badge bad">${over} overdue</span>` : `<span class="badge ok">on track</span>`}</td>
@@ -762,6 +762,7 @@ function renderOverview(p) {
   ${!done && isGrad(p) && (!Array.isArray(p.committee) || p.committee.length < 2) ? `<div class="callout info no-print">Who's on your committee? Add them once and Michael won't have to ask. <button class="sm primary" onclick="editCommittee()">Add committee members</button></div>` : ""}
   ${upcomingMeetings(p)}
   <div class="tiles">
+    ${!done && (p.one_on_one_day || isMentor) ? (() => { const l = lastOne(p.person_id), f = isMentor && l && flagOf(l.meeting_id); return `<div class="tile click" style="cursor:pointer" onclick="setTab('ones')" title="One-on-ones"><div class="k">One-on-one →</div><div class="v" style="font-size:20px">${p.one_on_one_day ? esc(DAYS[p.one_on_one_day].slice(0, 3)) + " " + esc(p.one_on_one_time || "") : "Not set"}</div><div class="s">${l ? "last " + fmtD(l.held_on) : "none logged yet"}${f && f !== "on_track" ? ` · <span class="badge ${FLAG[f][0]}">${FLAG[f][1]}</span>` : ""}</div></div>`; })() : ""}
     ${isGrad(p) && cur ? `<div class="tile"><div class="k">Semester</div><div class="v">${cur}</div><div class="s">${termName(sem(p, cur).t, sem(p, cur).y)}</div></div>` : ""}
     ${credit}
     ${g != null ? `<div class="tile"><div class="k">GPA</div><div class="v">${g.toFixed(2)}</div><div class="s">UA letter grades</div></div>` : ""}
@@ -1390,6 +1391,12 @@ function myTodo() {
   D.reviews.filter(r => pDate(r.held_on) >= TODAY && daysTo(r.held_on) <= 45).forEach(r => out.push({ due: pDate(r.held_on), kind: "Meeting", what: REVKIND[r.kind] + (r.notes ? " · " + r.notes : ""), who: nameOf(r.person_id), act: `openPerson('${r.person_id}');setTab('milestones')` }));
   D.cmeetings.filter(m => pDate(m.held_on) >= TODAY && daysTo(m.held_on) <= 45).forEach(m => { const c = D.committees.find(x => x.committee_id === m.committee_id); if (c) out.push({ due: pDate(m.held_on), kind: "Meeting", what: `${CM_KIND[m.kind]} (${COMROLE[c.role].toLowerCase()})${m.time_text ? " · " + m.time_text : ""}${m.location ? " · " + m.location : ""}`, who: c.student_name, act: `editCMeeting('${m.meeting_id}')` }); });
   D.reviews.filter(r => ["annual", "first_semester"].includes(r.kind) && pDate(r.held_on) <= TODAY && !r.report_sent_on && daysTo(r.held_on) > -400).forEach(r => out.push({ due: evalDue(r), kind: "Evaluation", what: `Written evaluation to the Chair (meeting ${fmtD(r.held_on)})${r.result ? "" : "; record the result too"}`, who: nameOf(r.person_id), act: `openPerson('${r.person_id}');setTab('milestones')` }));
+  D.people.filter(p => p.status === "active").forEach(p => {
+    const l = lastOne(p.person_id); if (!l) return;
+    const f = flagOf(l.meeting_id), ago = -daysTo(l.held_on);
+    if (f === "watch" || f === "concern") out.push({ due: null, kind: f === "concern" ? "Concern" : "Watch", what: `Flagged at your one-on-one on ${fmtD(l.held_on)}`, who: p.name, hint: (D.onenotes.find(n => n.meeting_id === l.meeting_id) || {}).notes, act: `openPerson('${p.person_id}');setTab('ones')` });
+    else if (p.one_on_one_day && ago > 21) out.push({ due: null, kind: "One-on-one", what: `Nothing logged in ${ago} days (regular: ${oneSched(p, true)})`, who: p.name, hint: "Log the latest one, or update their regular time if it changed.", act: `openPerson('${p.person_id}');setTab('ones')` });
+  });
   const sign = {}; D.ms.filter(m => m.done_on && !m.verified_on && !m.not_needed).forEach(m => sign[m.person_id] = (sign[m.person_id] || 0) + 1);
   Object.entries(sign).forEach(([pid, n]) => out.push({ due: null, kind: "Sign off", what: `${n} step${n > 1 ? "s" : ""} marked done to initial. Opens their Milestones tab, where each has a Sign off button (or use Sign off all).`, who: nameOf(pid), act: `openPerson('${pid}');setTab('milestones')` }));
   const ren = D.memberships.filter(m => m.paid_by === "lab" && m.expires_on && daysTo(m.expires_on) <= 60 && daysTo(m.expires_on) >= -90 && !D.memberships.some(x => x !== m && x.person_id === m.person_id && x.society === m.society && x.expires_on > m.expires_on));
@@ -1630,6 +1637,59 @@ function downloadOutput() {
 }
 
 // Private notes --------------------------------------------------------------------------------------------
+// One-on-ones ----------------------------------------------------------------------------------------------
+const DAYS = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const EVERY = { weekly: "weekly", biweekly: "every two weeks", monthly: "monthly" };
+const FLAG = { on_track: ["ok", "on track"], watch: ["warn", "watch"], concern: ["bad", "concern"] };
+const oneSched = (p, short) => p.one_on_one_day ? [(short ? DAYS[p.one_on_one_day].slice(0, 3) : DAYS[p.one_on_one_day] + "s") + (p.one_on_one_time ? " " + p.one_on_one_time : ""), !short && p.one_on_one_every && EVERY[p.one_on_one_every], !short && p.one_on_one_where].filter(Boolean).join(" · ") : "";
+const onesOf = pid => D.ones.filter(o => o.person_id === pid).sort((a, b) => b.held_on.localeCompare(a.held_on) || b.created_at.localeCompare(a.created_at));
+const lastOne = pid => onesOf(pid)[0];
+const flagOf = mid => (D.onenotes.find(n => n.meeting_id === mid) || {}).flag;
+const lastFlag = pid => { const l = lastOne(pid); return l && flagOf(l.meeting_id); };
+function renderOnes(p) {
+  const list = onesOf(p.person_id);
+  const tools = isMentor ? `<button onclick="editOneSched()">Set regular time</button><button class="primary" onclick="editOne()">Log a one-on-one</button>` : "";
+  const sub = isMentor ? `Your notes and the flag are only for you. ${esc(p.name)} sees the date and the next steps you agreed on.` : "Your regular one-on-one with Michael, and the next steps you agreed on at each one.";
+  const entry = o => { const n = D.onenotes.find(x => x.meeting_id === o.meeting_id) || {};
+    return `<div class="update${isMentor ? " click" : ""}"${isMentor ? ` style="cursor:pointer" onclick="editOne('${o.meeting_id}')"` : ""}><h4>${fmtD(o.held_on)}${isMentor && n.flag ? ` <span class="badge ${FLAG[n.flag][0]}">${FLAG[n.flag][1]}</span>` : ""}</h4>
+      ${o.next_steps ? `<div class="sec"><b>Next steps:</b><div style="white-space:pre-wrap">${esc(o.next_steps)}</div></div>` : `<div class="hint" style="margin:0">No next steps written.</div>`}
+      ${isMentor && n.notes ? `<div class="sec private" style="margin-top:8px;padding:8px 10px;border-radius:7px"><b>Your notes</b> <span class="hint">(only you)</span><div style="white-space:pre-wrap">${esc(n.notes)}</div></div>` : ""}</div>`; };
+  return head(p, "One-on-ones", sub, tools) +
+    `<div class="card"><div class="card-head"><h3>Regular time</h3>${isMentor ? `<span class="sub">Change it each semester</span>` : ""}</div><div class="card-body">${p.one_on_one_day ? esc(oneSched(p)) : `<span class="hint">Not set yet.</span>`}</div></div>
+     <div class="card"><div class="card-head"><h3>Meetings</h3><span class="sub">${list.length} logged</span></div><div class="card-body">${list.map(entry).join("") || `<p class="hint" style="margin:0">${isMentor ? "Nothing logged yet. After each one-on-one, log the date, what you agreed on, and anything to keep an eye on." : "Nothing here yet."}</p>`}</div></div>`;
+}
+function editOneSched() {
+  const p = P(); const sel = (idv, opts, v) => `<select id="${idv}">${opts.map(([k, l]) => `<option value="${k}" ${String(v ?? "") === String(k) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
+  modal("Regular one-on-one", `<div class="grid">
+    <div><label>Day</label>${sel("f-day", [["", "— none —"], ...DAYS.slice(1).map((d, i) => [String(i + 1), d])], p.one_on_one_day)}</div>
+    <div><label>Time</label><input id="f-time" value="${esc(p.one_on_one_time || "")}" placeholder="9–10 am"></div>
+    <div><label>How often</label>${sel("f-every", [["weekly", "Weekly"], ["biweekly", "Every two weeks"], ["monthly", "Monthly"]], p.one_on_one_every || "weekly")}</div>
+    <div><label>Where (optional)</label><input id="f-where" value="${esc(p.one_on_one_where || "")}" placeholder="MHB 411, Zoom…"></div></div>`, async () => {
+    const day = val("f-day");
+    const v = day ? { one_on_one_day: +day, one_on_one_time: val("f-time"), one_on_one_every: val("f-every"), one_on_one_where: val("f-where") } : { one_on_one_day: null, one_on_one_time: null, one_on_one_every: null, one_on_one_where: null };
+    await ok(sb.from("pm_people").update(v).eq("person_id", p.person_id));
+    await loadOne("people"); closeModal(); render(); toast("Saved");
+  }, "Save");
+}
+function editOne(id) {
+  const p = P(), o = id ? D.ones.find(x => x.meeting_id === id) : { held_on: iso(TODAY) }, n = (id && D.onenotes.find(x => x.meeting_id === id)) || { flag: "on_track" };
+  const prev = onesOf(p.person_id).find(x => x.meeting_id !== id && x.held_on <= (o.held_on || "9999"));
+  const body = `${prev && prev.next_steps ? `<div class="callout info" style="margin-top:0"><b>Last time (${fmtD(prev.held_on)}) you agreed:</b><div style="white-space:pre-wrap">${esc(prev.next_steps)}</div></div>` : ""}
+    <div class="grid"><div><label>Date</label><input id="f-held" type="date" value="${o.held_on || ""}"></div>
+    <div><label>How it's going (only you)</label><select id="f-flag">${Object.entries(FLAG).map(([k, [, l]]) => `<option value="${k}" ${n.flag === k ? "selected" : ""}>${l[0].toUpperCase() + l.slice(1)}</option>`).join("")}</select></div>
+    <div class="full"><label>Next steps you agreed on (${esc(p.name)} sees this)</label><textarea id="f-next" style="min-height:90px">${esc(o.next_steps || "")}</textarea></div>
+    <div class="full"><label>Your notes (only you): progress, anything to watch</label><textarea id="f-notes" style="min-height:110px">${esc(n.notes || "")}</textarea></div></div>`;
+  modal(id ? "Edit one-on-one" : `Log a one-on-one with ${p.name}`, body, async () => {
+    const held = val("f-held"); if (!held) return mErr("Pick the date.");
+    const v = { held_on: held, next_steps: val("f-next") };
+    let mid = id;
+    if (id) await ok(sb.from("pm_one_on_ones").update(v).eq("meeting_id", id));
+    else mid = (await ok(sb.from("pm_one_on_ones").insert({ ...v, person_id: p.person_id }).select().single())).data.meeting_id;
+    await ok(sb.from("pm_one_on_one_notes").upsert({ meeting_id: mid, flag: val("f-flag") || "on_track", notes: val("f-notes") }));
+    await Promise.all(["ones", "onenotes"].map(loadOne)); closeModal(); render(); toast("Saved");
+  }, "Save", { wide: true, left: id ? `<button class="danger left" onclick="delOne('${id}')">Delete</button>` : "" });
+}
+async function delOne(id) { if (!confirm("Delete this one-on-one and your notes on it?")) return; await ok(sb.from("pm_one_on_ones").delete().eq("meeting_id", id)); await Promise.all(["ones", "onenotes"].map(loadOne)); closeModal(); render(); }
 function renderNotes(p) {
   const ns = D.notes.filter(n => n.person_id === p.person_id).sort((a, b) => a.created_at < b.created_at ? 1 : -1);
   return head(p, "My notes", `Only you can see these. ${esc(p.name)} never sees this tab.`, `<button class="primary" onclick="editNote()">Add a note</button>`) +
