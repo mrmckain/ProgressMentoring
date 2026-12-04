@@ -391,8 +391,10 @@ async function refreshIfStale(maxAgeMs) {
     if (!document.getElementById("modal-host").innerHTML.trim()) { const y = window.scrollY; render(); window.scrollTo(0, y); }
   } finally { refreshing = false; }
 }
-document.addEventListener("visibilitychange", () => refreshIfStale(30e3));
-window.addEventListener("focus", () => refreshIfStale(30e3));
+document.addEventListener("visibilitychange", () => refreshIfStale(0));
+window.addEventListener("focus", () => refreshIfStale(0));
+// Switching tabs or pages on the site (My list, Everyone, a person, Overview, Milestones…) reloads too.
+document.addEventListener("click", e => { if (e.target.closest("#tabs button")) setTimeout(() => refreshIfStale(0), 0); });
 setInterval(() => refreshIfStale(5 * 60e3), 60e3);
 
 // ── Data ──────────────────────────────────────────────────────────────────────────────────────────
@@ -656,7 +658,7 @@ function render() {
 }
 function setTab(t) { tab = t; render(); window.scrollTo(0, 0); }
 function goEveryone() { view = "everyone"; personId = null; render(); }
-function openPerson(id) { personId = id; view = "person"; tab = "overview"; render(); window.scrollTo(0, 0); }
+function openPerson(id) { personId = id; view = "person"; tab = "overview"; render(); window.scrollTo(0, 0); setTimeout(() => refreshIfStale(0), 0); }
 function head(p, title, sub, tools = "") {
   return `<div class="page-head"><div><h2>${esc(title)}</h2><p>${sub}</p></div><div class="tools no-print">${tools}</div></div>`;
 }
@@ -977,6 +979,7 @@ function editRec(k, id, defaults = {}) {
       v[f.k] = x;
     }
     if (k === "courses") v.code = norm(v.code);
+    if (k === "letters" && v.status === "written" && !v.sent_on && "sent_on" in v) v.sent_on = iso(TODAY);
     if (row) await ok(sb.from(table).update(v).eq(pk, id));
     else await ok(sb.from(table).insert({ person_id: personId, ...v }));
     await loadOne(k); if (k === "reviews" || k === "courses" || k === "papers") await loadOne("ms");
@@ -1449,6 +1452,7 @@ function editLetterAny(id) {
     const w = readWho(); if (!w.person_id && !w.for_name) return mErr("Pick a lab member or type the person's name.");
     const v = { ...w };
     for (const f of fields) { const e = document.getElementById("f-" + f.k); let x = e.value.trim(); if (x === "") x = null; if (f.req && x == null) return mErr(`${f.l} is needed.`); v[f.k] = x; }
+    if (v.status === "written" && !v.sent_on) v.sent_on = iso(TODAY);
     if (id) await ok(sb.from("pm_letters").update(v).eq("letter_id", id)); else await ok(sb.from("pm_letters").insert(v));
     await loadOne("letters"); closeModal(); render(); toast("Saved");
   }, "Save", { wide: true, left: id ? `<button class="danger left" onclick="delLetterAny('${id}')">Delete</button>` : "" });
@@ -1577,7 +1581,11 @@ async function acceptRequest(id) {
 async function decideRequest(id, status) {
   if (status === "declined" && !confirm("Decline this request? (They aren't emailed; let them know yourself.)")) return;
   await ok(sb.from("pm_requests").update({ status, decided_at: new Date().toISOString(), mentor_notes: val("rq-notes") }).eq("request_id", id));
-  await loadOne("requests"); closeModal(); render(); toast(status === "done" ? "Marked done" : "Declined");
+  // Done also finishes what accepting it created: the letter is marked written and sent today, the to-do done.
+  const r = D.requests.find(x => x.request_id === id);
+  if (status === "done" && r?.letter_id) { const l = D.letters.find(x => x.letter_id === r.letter_id); if (l && l.status !== "written") await ok(sb.from("pm_letters").update({ status: "written", sent_on: l.sent_on || iso(TODAY) }).eq("letter_id", l.letter_id)); }
+  if (status === "done" && r?.todo_id) { const t = D.todos.find(x => x.todo_id === r.todo_id); if (t && !t.done_on) await ok(sb.from("pm_todos").update({ done_on: iso(TODAY) }).eq("todo_id", t.todo_id)); }
+  await Promise.all(["requests", "letters", "todos"].map(loadOne)); closeModal(); render(); toast(status === "done" ? (r?.letter_id ? "Marked done; letter logged as sent" : "Marked done") : "Declined");
 }
 
 // Travel requests, read live from Lab Orders (mckainlab.org/InventoryManagement) -----------------------------
