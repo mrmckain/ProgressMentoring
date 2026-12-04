@@ -1415,6 +1415,33 @@ function showApplications(yr) {
     <div class="table-wrap"><table><tbody>${l.map(row).join("") || `<tr><td class="empty">None recorded yet.</td></tr>`}</tbody></table></div>
     ${undated.length ? `<h4 style="margin:16px 0 6px;color:var(--evergreen)">Without a date</h4><div class="table-wrap"><table><tbody>${undated.map(row).join("")}</tbody></table></div>` : ""}`, null, null, { wide: true });
 }
+function showTile(k) {
+  const yr = String(yearNow);
+  const dueB = d => { if (!d) return `<span class="badge">no date</span>`; const n = daysTo(d); return `<span class="badge ${n < 0 ? "bad" : n <= 7 ? "warn" : "blue"}">${fmtD(d)}${n < 0 ? " · late" : n === 0 ? " · today" : n === 1 ? " · tomorrow" : ""}</span>`; };
+  const tbl = (rows, empty) => `<div class="table-wrap"><table><tbody>${rows.join("") || `<tr><td class="empty">${empty}</td></tr>`}</tbody></table></div>`;
+  const LST = { requested: ["warn", "not started"], writing: ["blue", "writing"] };
+  if (k === "todo") {
+    const t = myTodo();
+    return modal(`To do (${t.length})`, `<p class="hint" style="margin-top:0">${t.filter(x => x.due && daysTo(x.due) < 0).length} late · ${t.filter(x => x.due && daysTo(x.due) >= 0 && daysTo(x.due) <= 7).length} in the next week. Click one to open it.</p>` +
+      tbl(t.map(x => `<tr class="click" onclick="closeModal();${x.act}"><td style="width:150px">${dueB(x.due)}</td><td><span class="badge">${esc(x.kind)}</span> <b>${esc(x.who || "")}</b>${x.who ? ": " : ""}${esc(x.what)}${x.hint ? `<div class="hint" style="margin:0">${esc(x.hint)}</div>` : ""}</td></tr>`), "Nothing to do."), null, null, { wide: true });
+  }
+  if (k === "owed") {
+    const l = D.letters.filter(x => x.status === "requested" || x.status === "writing").sort((a, b) => (a.due_on || "9999").localeCompare(b.due_on || "9999"));
+    return modal(`Letters owed (${l.length})`, `<p class="hint" style="margin-top:0">Requested or in progress, soonest first. Click one to open it and mark it written when it's sent.</p>` +
+      tbl(l.map(x => `<tr class="click" onclick="closeModal();editLetterAny('${x.letter_id}')"><td style="width:150px">${dueB(x.due_on)}</td><td><b>${esc(whoOf(x))}</b>${x.person_id ? "" : ' <span class="badge">not in the lab</span>'}<div class="hint" style="margin:0">${esc(x.recipient)}${x.how ? " · " + esc(x.how) : ""}</div></td><td class="num"><span class="badge ${LST[x.status][0]}">${LST[x.status][1]}</span></td></tr>`), "No letters owed."), null, null, { wide: true });
+  }
+  if (k === "written") {
+    const l = D.letters.filter(x => x.status === "written" && (x.sent_on || "").startsWith(yr)).sort((a, b) => b.sent_on.localeCompare(a.sent_on));
+    const ppl = new Set(l.map(whoOf)).size, nod = D.letters.filter(x => x.status === "written" && !x.sent_on).length;
+    return modal(`Letters in ${yr} (${l.length})`, `<p class="hint" style="margin-top:0">${l.length} letter${l.length === 1 ? "" : "s"} for ${ppl} ${ppl === 1 ? "person" : "people"}, newest first.${nod ? ` ${nod} written letter${nod > 1 ? "s have" : " has"} no sent date and isn't counted here.` : ""}</p>` +
+      tbl(l.map(x => `<tr class="click" onclick="closeModal();editLetterAny('${x.letter_id}')"><td style="width:110px">${fmtD(x.sent_on)}</td><td><b>${esc(whoOf(x))}</b><div class="hint" style="margin:0">${esc(x.recipient)}</div></td><td>${esc(LKIND_LABEL[x.kind] || "")}</td><td class="num">${esc({ pending: "waiting to hear", awarded: "awarded", accepted: "accepted / hired", not_selected: "not selected", unknown: "" }[x.outcome] || "")}</td></tr>`), "None yet this year."), null, null, { wide: true });
+  }
+  if (k === "committees") {
+    const all = allMyCommittees().filter(c => c.status === "active");
+    return modal(`Committees (${all.length})`, `<p class="hint" style="margin-top:0">${all.filter(c => c.role === "chair" || c.role === "co_chair").length} as chair or co-chair. Next meetings first.</p>` +
+      tbl(all.map(c => `<tr class="click" onclick="closeModal();${c.lab ? `openPerson('${c.person_id}');setTab('profile')` : `editMyCommittee('${c.committee_id}')`}"><td><b>${esc(c.student_name)}</b>${c.lab ? ' <span class="badge blue">lab</span>' : ""}<div class="hint" style="margin:0">${esc([c.degree, c.program, c.advisor && "advisor " + c.advisor].filter(Boolean).join(" · "))}</div></td><td>${esc(COMROLE[c.role] || "")}</td><td class="num">${c.next ? `${fmtD(c.next.held_on)}${c.next.text ? `<div class="hint" style="margin:0">${esc(c.next.text)}</div>` : ""}` : `<span class="hint">no meeting set</span>`}</td></tr>`), "No active committees."), null, null, { wide: true });
+  }
+}
 function renderMyList() {
   const todo = myTodo();
   const written = D.letters.filter(l => l.status === "written").sort((a, b) => (b.sent_on || "0").localeCompare(a.sent_on || "0"));
@@ -1424,11 +1451,11 @@ function renderMyList() {
   const badge = d => { if (!d) return `<span class="badge">no date</span>`; const n = daysTo(d); return `<span class="badge ${n < 0 ? "bad" : n <= 7 ? "warn" : "blue"}">${fmtD(d)}${n < 0 ? " · late" : n === 0 ? " · today" : n === 1 ? " · tomorrow" : n <= 30 ? " · " + n + " days" : ""}</span>`; };
   return `<div class="page-head"><div><h2>My list</h2><p>What you're doing for people and what's coming up, across the lab and beyond it. Letters for anyone you write for, students or not, go here too.</p></div><div class="tools"><button onclick="editTodo()">Add a to-do</button><button onclick="copyText(REQ_URL)" title="${REQ_URL}">Copy request link</button><button class="primary" onclick="editLetterAny()">Log a letter</button></div></div>
     ${requestsCard()}
-    <div class="tiles"><div class="tile"><div class="k">To do</div><div class="v">${todo.length}</div><div class="s">${todo.filter(t => t.due && daysTo(t.due) <= 7).length} in the next week</div></div>
-      <div class="tile"><div class="k">Letters in ${yr}</div><div class="v">${thisYear.length}</div><div class="s">for ${people.size} ${people.size === 1 ? "person" : "people"}</div></div>
+    <div class="tiles"><div class="tile click" style="cursor:pointer" onclick="showTile('todo')" title="See the list"><div class="k">To do →</div><div class="v">${todo.length}</div><div class="s">${todo.filter(t => t.due && daysTo(t.due) <= 7).length} in the next week</div></div>
+      <div class="tile click" style="cursor:pointer" onclick="showTile('written')" title="See the list"><div class="k">Letters in ${yr} →</div><div class="v">${thisYear.length}</div><div class="s">for ${people.size} ${people.size === 1 ? "person" : "people"}</div></div>
       ${(() => { const sub = submitted(D.items).filter(i => (i.start_date || "").startsWith(yr)); return `<div class="tile click" style="cursor:pointer" onclick="showApplications('${yr}')" title="See the list"><div class="k">Applications in ${yr} →</div><div class="v">${sub.length}</div><div class="s">by ${(n => n + (n === 1 ? " lab member" : " lab members"))(new Set(sub.map(i => i.person_id)).size)} · ${sub.filter(i => i.status === "awarded").length} funded</div></div>`; })()}
-      ${(() => { const all = allMyCommittees().filter(c => c.status === "active"); return `<div class="tile"><div class="k">Committees</div><div class="v">${all.length}</div><div class="s">${all.filter(c => c.role === "chair" || c.role === "co_chair").length} as chair or co-chair</div></div>`; })()}
-      <div class="tile"><div class="k">Letters owed</div><div class="v">${D.letters.filter(l => l.status === "requested" || l.status === "writing").length}</div><div class="s">requested or in progress</div></div></div>
+      ${(() => { const all = allMyCommittees().filter(c => c.status === "active"); return `<div class="tile click" style="cursor:pointer" onclick="showTile('committees')" title="See the list"><div class="k">Committees →</div><div class="v">${all.length}</div><div class="s">${all.filter(c => c.role === "chair" || c.role === "co_chair").length} as chair or co-chair</div></div>`; })()}
+      <div class="tile click" style="cursor:pointer" onclick="showTile('owed')" title="See the list"><div class="k">Letters owed →</div><div class="v">${D.letters.filter(l => l.status === "requested" || l.status === "writing").length}</div><div class="s">requested or in progress</div></div></div>
     <div class="card"><div class="card-head"><h3>To do</h3><span class="sub">Letters, meetings, evaluations, sign-offs and renewals, by date</span></div><div class="table-wrap"><table><tbody>
     ${todo.map(t => `<tr class="click" onclick="${t.act}"><td style="width:170px">${badge(t.due)}</td><td><span class="badge">${t.kind}</span> <b>${esc(t.who || "")}</b>${t.who ? ": " : ""}${esc(t.what)}${t.hint ? `<div class="hint" style="margin:0">${esc(t.hint)}</div>` : ""}</td><td class="num">${t.done ? `<button class="sm" onclick="event.stopPropagation();${t.done}">Done</button>` : ""}</td></tr>`).join("") || `<tr><td class="empty">Nothing waiting on you.</td></tr>`}
     </tbody></table></div></div>
@@ -1533,8 +1560,11 @@ function requestsCard() {
   const open = D.requests.filter(r => r.status === "new" || r.status === "accepted").sort((a, b) => (a.due_on || "9999").localeCompare(b.due_on || "9999"));
   const recent = D.requests.filter(r => !open.includes(r)).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5);
   const row = r => { const d = r.due_on ? daysTo(r.due_on) : null; return `<tr class="click" onclick="viewRequest('${r.request_id}')"><td style="width:150px">${r.due_on ? `<span class="badge ${d < 0 ? "bad" : d <= 7 ? "warn" : "blue"}">due ${fmtD(r.due_on)}</span>` : "—"}</td><td><b>${esc(reqWho(r))}</b>${r.person_id ? ' <span class="badge blue">lab</span>' : ""}<div class="hint" style="margin:0">${esc(reqWhat(r))}</div></td><td class="num"><span class="badge ${REQST[r.status][0]}">${REQST[r.status][1]}</span><div class="hint" style="margin:0">sent ${fmtD(r.created_at)}</div></td></tr>`; };
-  return `<div class="card"><div class="card-head"><h3>Requests</h3><span class="sub">Letter and review requests from your students and from anyone with the link</span></div><div class="table-wrap"><table><tbody>
-    ${open.map(row).join("") || `<tr><td class="empty">No open requests. Share the request link (button above) when someone asks for a letter or a read.</td></tr>`}
+  // Letters you logged yourself (asked by email, not through the request form) that aren't sent yet
+  const emailed = D.letters.filter(l => (l.status === "requested" || l.status === "writing") && !D.requests.some(r => r.letter_id === l.letter_id)).sort((a, b) => (a.due_on || "9999").localeCompare(b.due_on || "9999"));
+  const erow = l => { const d = l.due_on ? daysTo(l.due_on) : null; return `<tr class="click" onclick="editLetterAny('${l.letter_id}')"><td style="width:150px">${l.due_on ? `<span class="badge ${d < 0 ? "bad" : d <= 7 ? "warn" : "blue"}">due ${fmtD(l.due_on)}${d < 0 ? " · late" : ""}</span>` : "—"}</td><td><b>${esc(whoOf(l))}</b> <span class="badge">by email</span><div class="hint" style="margin:0">Letter: ${esc(l.recipient)}</div></td><td class="num"><span class="badge ${l.status === "requested" ? "warn" : "blue"}">${l.status === "requested" ? "not started" : "writing"}</span><div class="hint" style="margin:0">logged ${fmtD(l.created_at)}</div></td></tr>`; };
+  return `<div class="card"><div class="card-head"><h3>Requests</h3><span class="sub">Letter and review requests from your students and from anyone with the link, plus letters you logged from an email</span></div><div class="table-wrap"><table><tbody>
+    ${open.map(row).join("")}${emailed.map(erow).join("")}${open.length || emailed.length ? "" : `<tr><td class="empty">No open requests. Share the request link (button above) when someone asks for a letter or a read.</td></tr>`}
     ${recent.length ? `<tr class="group"><td colspan="3">Recently closed</td></tr>${recent.map(row).join("")}` : ""}</tbody></table></div></div>`;
 }
 function myRequestsCard(p) {
