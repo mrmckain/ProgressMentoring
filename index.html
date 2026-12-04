@@ -415,6 +415,8 @@ const mine = k => D[k].filter(r => r.person_id === personId);
 const POS = { phd: "Ph.D. student", ms_plan1: "M.S. student (Plan I, thesis)", ms_plan2: "M.S. student (Plan II, non-thesis)", postdoc: "Postdoc", undergrad: "Undergraduate researcher", technician: "Technician", other: "Lab member" };
 const POS_SHORT = { phd: "Ph.D.", ms_plan1: "M.S. Plan I", ms_plan2: "M.S. Plan II", postdoc: "Postdoc", undergrad: "Undergrad", technician: "Technician", other: "Other" };
 const isGrad = p => ["phd", "ms_plan1", "ms_plan2"].includes(p.position);
+// Graduated, left or alumni: done, so no progress tracking (percent, next steps, overdue, time limit).
+const isDone = p => !!p.status && p.status !== "active";
 const isMS = p => p.position === "ms_plan1" || p.position === "ms_plan2";
 
 // Semesters count fall and spring only. A summer start counts from the following fall.
@@ -673,11 +675,11 @@ function renderEveryone() {
     const tl = timeLimit(p), lastU = D.updates.filter(u => u.person_id === p.person_id).map(u => u.created_at).sort().pop();
     const cur = currentSemNo(p);
     rows += `<tr class="click" onclick="openPerson('${p.person_id}')">
-      <td><b>${esc(p.name)}</b>${p.status !== "active" ? ` <span class="badge">${esc(p.status)}</span>` : ""}${p.user_id ? "" : ` <span class="badge warn" title="Not linked to a Muninn account, so they can't sign in yet">no sign-in</span>`}<div class="hint" style="margin:0">${esc(POS_SHORT[p.position])}${isGrad(p) && cur ? ` · semester ${cur}` : ""}</div>${degreesOf(p).length ? `<div class="hint" style="margin:0">${degreesOf(p).map(d => esc(degreeShort(d))).join(" · ")}</div>` : ""}</td>
-      <td><div class="bar"><div style="width:${pct}%"></div></div><div class="hint" style="margin:2px 0 0">${pct}%</div></td>
+      <td><b>${esc(p.name)}</b>${p.status !== "active" ? ` <span class="badge">${esc(p.status)}</span>` : ""}${p.user_id || isDone(p) ? "" : ` <span class="badge warn" title="Not linked to a Muninn account, so they can't sign in yet">no sign-in</span>`}<div class="hint" style="margin:0">${esc(POS_SHORT[p.position])}${isGrad(p) && cur ? ` · semester ${cur}` : ""}</div>${degreesOf(p).length ? `<div class="hint" style="margin:0">${degreesOf(p).map(d => esc(degreeShort(d))).join(" · ")}</div>` : ""}</td>
+      ${isDone(p) ? `<td colspan="4" class="hint">${p.status === "left" ? "Left the lab" : p.status === "graduated" ? "Graduated" : "Alumni"}: no progress tracking</td>` : `<td><div class="bar"><div style="width:${pct}%"></div></div><div class="hint" style="margin:2px 0 0">${pct}%</div></td>
       <td>${next ? `${esc(next.title)}<div class="hint" style="margin:0">${fmtD(next.due)}</div>` : "—"}</td>
       <td>${over ? `<span class="badge bad">${over} overdue</span>` : `<span class="badge ok">on track</span>`}</td>
-      <td>${tl ? `${fmtMY(tl)}<div class="hint" style="margin:0">${yrs(daysTo(tl))} yrs left</div>` : "—"}</td>
+      <td>${tl ? `${fmtMY(tl)}<div class="hint" style="margin:0">${yrs(daysTo(tl))} yrs left</div>` : "—"}</td>`}
       <td>${lastU ? fmtD(lastU) : "—"}</td></tr>`;
   });
   personId = null;
@@ -749,14 +751,15 @@ function renderOverview(p) {
   let credit = "";
   if (isGrad(p)) { const r = creditRules(p, cs.filter(c => c.status === "done" || c.status === "in_progress")); const tot = r.checks[0]; credit = `<div class="tile"><div class="k">Credit hours</div><div class="v">${tot.have} / ${tot.need}</div><div class="s">done or in progress</div></div>`; }
   const tools = `<button onclick="setTab('updates')">Post an update</button>`;
-  return head(p, p.name, personSub(p), tools) + `
+  const done = isDone(p);
+  return head(p, p.name, personSub(p), tools) + (done ? "" : `
   <div class="card"><div class="card-body hero">
     <div class="gauge">${gaugeSVG(pct)}<div class="pct">${pct}%</div><div class="lbl">of ${isGrad(p) ? "degree milestones" : "milestones"} done</div></div>
     <div>${timelineHTML(p, st)}</div>
   </div></div>
-  ${alertsFor(p, st)}
-  ${(isGrad(p) || p.position === "postdoc") && !degreesOf(p).length ? `<div class="callout info no-print">Where did you earn your earlier degrees? Add them once for your CV and letters. <button class="sm primary" onclick="editDegrees()">Add degrees</button></div>` : ""}
-  ${isGrad(p) && (!Array.isArray(p.committee) || p.committee.length < 2) ? `<div class="callout info no-print">Who's on your committee? Add them once and Michael won't have to ask. <button class="sm primary" onclick="editCommittee()">Add committee members</button></div>` : ""}
+  ${alertsFor(p, st)}`) + `
+  ${!done && (isGrad(p) || p.position === "postdoc") && !degreesOf(p).length ? `<div class="callout info no-print">Where did you earn your earlier degrees? Add them once for your CV and letters. <button class="sm primary" onclick="editDegrees()">Add degrees</button></div>` : ""}
+  ${!done && isGrad(p) && (!Array.isArray(p.committee) || p.committee.length < 2) ? `<div class="callout info no-print">Who's on your committee? Add them once and Michael won't have to ask. <button class="sm primary" onclick="editCommittee()">Add committee members</button></div>` : ""}
   ${upcomingMeetings(p)}
   <div class="tiles">
     ${isGrad(p) && cur ? `<div class="tile"><div class="k">Semester</div><div class="v">${cur}</div><div class="s">${termName(sem(p, cur).t, sem(p, cur).y)}</div></div>` : ""}
@@ -768,9 +771,9 @@ function renderOverview(p) {
     <div class="tile"><div class="k">Lab support</div><div class="v">${money(support) || "$0"}</div><div class="s">travel, registration and more</div></div>
     <div class="tile"><div class="k">Letters from Michael</div><div class="v">${mine("letters").filter(l => l.status === "written").length}</div><div class="s">${mine("letters").filter(l => l.status === "requested").length} requested</div></div>
   </div>
-  <div class="two">
-    <div class="card"><div class="card-head"><h3>Next up</h3><a onclick="setTab('milestones')" class="sub">All milestones →</a></div>
-      <div class="table-wrap"><table><tbody>${next.map(s => `<tr><td>${esc(s.title)}${s.optional ? ' <span class="badge">optional</span>' : ""}</td><td class="num">${s.due ? fmtD(s.due) : ""}<br>${stateBadge(s)}</td></tr>`).join("") || `<tr><td class="empty">Everything's done.</td></tr>`}</tbody></table></div></div>
+  <div class="${done ? "" : "two"}">
+    ${done ? "" : `<div class="card"><div class="card-head"><h3>Next up</h3><a onclick="setTab('milestones')" class="sub">All milestones →</a></div>
+      <div class="table-wrap"><table><tbody>${next.map(s => `<tr><td>${esc(s.title)}${s.optional ? ' <span class="badge">optional</span>' : ""}</td><td class="num">${s.due ? fmtD(s.due) : ""}<br>${stateBadge(s)}</td></tr>`).join("") || `<tr><td class="empty">Everything's done.</td></tr>`}</tbody></table></div></div>`}
     <div class="card"><div class="card-head"><h3>Latest update</h3><a onclick="setTab('updates')" class="sub">All updates →</a></div><div class="card-body">${latestUpdate()}</div></div>
   </div>
   ${(() => { const n = mine("papers").filter(x => paperMissing(x).length).length + mine("items").filter(i => itemMissing(i).length).length; return n ? `<div class="callout no-print">${n} paper${n > 1 ? "s and presentations" : " or presentation"} still need${n > 1 ? "" : "s"} an abstract or author list. Michael uses these for reports, so add them on the Papers and Talks tabs.</div>` : ""; })()}
