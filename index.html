@@ -214,7 +214,7 @@ const SUPABASE_URL = "https://mzawzneyfuxlznukftua.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_oRMONDQM9onsQCZCZ9EKwQ_JDGuOlKB";
 
 let sb = null, currentUser = null, myName = "", isMentor = false;
-const D = { people: [], ms: [], courses: [], papers: [], items: [], updates: [], reviews: [], support: [], letters: [], notes: [], users: [], opps: [], memberships: [], todos: [], committees: [], cmeetings: [], requests: [], travel: [], ones: [], onenotes: [] };
+const D = { people: [], ms: [], courses: [], papers: [], items: [], updates: [], reviews: [], support: [], letters: [], notes: [], users: [], opps: [], memberships: [], todos: [], committees: [], cmeetings: [], requests: [], travel: [], ones: [], onenotes: [], reports: [] };
 let view = "everyone", personId = null, tab = "overview", cvMode = "cv";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────────────────────────
@@ -400,7 +400,7 @@ setInterval(() => refreshIfStale(5 * 60e3), 60e3);
 // ── Data ──────────────────────────────────────────────────────────────────────────────────────────
 const TABLES = { people: ["pm_people", "person_id"], ms: ["pm_milestones", "milestone_id"], courses: ["pm_courses", "course_id"], papers: ["pm_papers", "paper_id"],
   items: ["pm_items", "item_id"], updates: ["pm_updates", "update_id"], reviews: ["pm_reviews", "review_id"], support: ["pm_support", "support_id"],
-  letters: ["pm_letters", "letter_id"], notes: ["pm_private_notes", "note_id"], memberships: ["pm_memberships", "membership_id"], todos: ["pm_todos", "todo_id"], committees: ["pm_committees", "committee_id"], cmeetings: ["pm_committee_meetings", "meeting_id"], requests: ["pm_requests", "request_id"], ones: ["pm_one_on_ones", "meeting_id"], onenotes: ["pm_one_on_one_notes", "meeting_id"] };
+  letters: ["pm_letters", "letter_id"], notes: ["pm_private_notes", "note_id"], memberships: ["pm_memberships", "membership_id"], todos: ["pm_todos", "todo_id"], committees: ["pm_committees", "committee_id"], cmeetings: ["pm_committee_meetings", "meeting_id"], requests: ["pm_requests", "request_id"], ones: ["pm_one_on_ones", "meeting_id"], onenotes: ["pm_one_on_one_notes", "meeting_id"], reports: ["pm_reports", "report_id"] };
 async function loadOne(k) { const { data, error } = await sb.from(TABLES[k][0]).select("*"); if (error) { toast("Could not load " + TABLES[k][0] + ": " + error.message, true); return; } D[k] = data || []; }
 async function loadAll() {
   const ks = Object.keys(TABLES).filter(k => !["notes", "todos", "committees", "cmeetings", "onenotes"].includes(k) || isMentor);
@@ -650,10 +650,10 @@ function render() {
     main.innerHTML = renderOppAdmin(); return;
   }
   const p = P(); if (!p) { view = "everyone"; return render(); }
-  const T = [["overview", "Overview"], ["milestones", "Milestones"], ["courses", "Courses"], ["papers", "Papers"], ["activities", "Talks, awards & more"], ["opps", "Opportunities"], ["support", "Support & letters"], ["updates", "Updates"], ["ones", "One-on-ones"], ["profile", "Profile"], ["cv", "CV"]];
+  const T = [["overview", "Overview"], ["milestones", "Milestones"], ["courses", "Courses"], ["papers", "Papers"], ["activities", "Talks, awards & more"], ["opps", "Opportunities"], ["support", "Support & letters"], ["updates", "Updates"], ...(writesReports(p) || mine("reports").length ? [["reports", "Monthly reports"]] : []), ["ones", "One-on-ones"], ["profile", "Profile"], ["cv", "CV"]];
   if (isMentor) T.push(["notes", "My notes"]);
   tabs.innerHTML = (isMentor ? `<button onclick="view='mylist';personId=null;render()">My list</button><button onclick="goEveryone()">← Everyone</button><span class="sep"></span>` : "") + T.map(([k, l]) => `<button class="${tab === k ? "active" : ""}" onclick="setTab('${k}')">${l}</button>`).join("");
-  const fn = { overview: renderOverview, milestones: renderMilestones, courses: renderCourses, papers: renderPapers, activities: renderActivities, opps: renderOpps, support: renderSupport, updates: renderUpdates, profile: renderProfile, cv: renderCV, notes: renderNotes, ones: renderOnes }[tab];
+  const fn = { overview: renderOverview, milestones: renderMilestones, courses: renderCourses, papers: renderPapers, activities: renderActivities, opps: renderOpps, support: renderSupport, updates: renderUpdates, profile: renderProfile, cv: renderCV, notes: renderNotes, ones: renderOnes, reports: renderReports }[tab];
   main.innerHTML = fn(p);
 }
 function setTab(t) { tab = t; render(); window.scrollTo(0, 0); }
@@ -763,6 +763,7 @@ function renderOverview(p) {
   ${!done && (isGrad(p) || p.position === "postdoc") && !degreesOf(p).length ? `<div class="callout info no-print">Where did you earn your earlier degrees? Add them once for your CV and letters. <button class="sm primary" onclick="editDegrees()">Add degrees</button></div>` : ""}
   ${!done && isGrad(p) && (!Array.isArray(p.committee) || p.committee.length < 2) ? `<div class="callout info no-print">Who's on your committee? Add them once and Michael won't have to ask. <button class="sm primary" onclick="editCommittee()">Add committee members</button></div>` : ""}
   ${upcomingMeetings(p)}
+  ${reportCallout(p)}
   <div class="tiles">
     ${!done && (p.one_on_one_day || isMentor) ? (() => { const l = lastOne(p.person_id), f = isMentor && l && flagOf(l.meeting_id); return `<div class="tile click" style="cursor:pointer" onclick="setTab('ones')" title="One-on-ones"><div class="k">One-on-one →</div><div class="v" style="font-size:20px">${p.one_on_one_day ? esc(DAYS[p.one_on_one_day].slice(0, 3)) + " " + esc(p.one_on_one_time || "") : "Not set"}</div><div class="s">${l ? "last " + fmtD(l.held_on) : "none logged yet"}${f && f !== "on_track" ? ` · <span class="badge ${FLAG[f][0]}">${FLAG[f][1]}</span>` : ""}</div></div>`; })() : ""}
     ${isGrad(p) && cur ? `<div class="tile"><div class="k">Semester</div><div class="v">${cur}</div><div class="s">${termName(sem(p, cur).t, sem(p, cur).y)}</div></div>` : ""}
@@ -1400,6 +1401,9 @@ function myTodo() {
     if (f === "watch" || f === "concern") out.push({ due: null, kind: f === "concern" ? "Concern" : "Watch", what: `Flagged at your one-on-one on ${fmtD(l.held_on)}`, who: p.name, hint: (D.onenotes.find(n => n.meeting_id === l.meeting_id) || {}).notes, act: `openPerson('${p.person_id}');setTab('ones')` });
     else if (p.one_on_one_day && ago > 21) out.push({ due: null, kind: "One-on-one", what: `Nothing logged in ${ago} days (regular: ${oneSched(p, true)})`, who: p.name, hint: "Log the latest one, or update their regular time if it changed.", act: `openPerson('${p.person_id}');setTab('ones')` });
   });
+  D.reports.filter(r => r.submitted_at && !r.read_at).forEach(r => out.push({ due: null, kind: "Report", what: `${monthName(r.month)} progress report to read`, who: nameOf(r.person_id), act: `openPerson('${r.person_id}');setTab('reports')` }));
+  const missing = {}; D.people.filter(writesReports).forEach(p => reportMonths(p).filter(m => reportPastDue(m) && !reportFor(p, m)).forEach(m => (missing[m] = missing[m] || []).push(p.name)));
+  Object.entries(missing).forEach(([m, names]) => out.push({ due: null, kind: "Report", what: `No ${monthName(m)} report from ${names.join(", ")}`, who: "", hint: `Was due ${fmtD(reportDue(m))}`, act: `showReports('${m}')` }));
   const sign = {}; D.ms.filter(m => m.done_on && !m.verified_on && !m.not_needed).forEach(m => sign[m.person_id] = (sign[m.person_id] || 0) + 1);
   Object.entries(sign).forEach(([pid, n]) => out.push({ due: null, kind: "Sign off", what: `${n} step${n > 1 ? "s" : ""} marked done to initial. Opens their Milestones tab, where each has a Sign off button (or use Sign off all).`, who: nameOf(pid), act: `openPerson('${pid}');setTab('milestones')` }));
   const ren = D.memberships.filter(m => m.paid_by === "lab" && m.expires_on && daysTo(m.expires_on) <= 60 && daysTo(m.expires_on) >= -90 && !D.memberships.some(x => x !== m && x.person_id === m.person_id && x.society === m.society && x.expires_on > m.expires_on));
@@ -1455,7 +1459,8 @@ function renderMyList() {
       <div class="tile click" style="cursor:pointer" onclick="showTile('written')" title="See the list"><div class="k">Letters in ${yr} →</div><div class="v">${thisYear.length}</div><div class="s">for ${people.size} ${people.size === 1 ? "person" : "people"}</div></div>
       ${(() => { const sub = submitted(D.items).filter(i => (i.start_date || "").startsWith(yr)); return `<div class="tile click" style="cursor:pointer" onclick="showApplications('${yr}')" title="See the list"><div class="k">Applications in ${yr} →</div><div class="v">${sub.length}</div><div class="s">by ${(n => n + (n === 1 ? " lab member" : " lab members"))(new Set(sub.map(i => i.person_id)).size)} · ${sub.filter(i => i.status === "awarded").length} funded</div></div>`; })()}
       ${(() => { const all = allMyCommittees().filter(c => c.status === "active"); return `<div class="tile click" style="cursor:pointer" onclick="showTile('committees')" title="See the list"><div class="k">Committees →</div><div class="v">${all.length}</div><div class="s">${all.filter(c => c.role === "chair" || c.role === "co_chair").length} as chair or co-chair</div></div>`; })()}
-      <div class="tile click" style="cursor:pointer" onclick="showTile('owed')" title="See the list"><div class="k">Letters owed →</div><div class="v">${D.letters.filter(l => l.status === "requested" || l.status === "writing").length}</div><div class="s">requested or in progress</div></div></div>
+      <div class="tile click" style="cursor:pointer" onclick="showTile('owed')" title="See the list"><div class="k">Letters owed →</div><div class="v">${D.letters.filter(l => l.status === "requested" || l.status === "writing").length}</div><div class="s">requested or in progress</div></div>
+      ${(() => { const m = lastFullMonth(); if (m < REPORT_START) return ""; const ppl = D.people.filter(p => writesReports(p) && reportMonths(p).includes(m)); return `<div class="tile click" style="cursor:pointer" onclick="showReports('${m}')" title="See the list"><div class="k">Monthly reports →</div><div class="v">${ppl.filter(p => reportFor(p, m)).length} / ${ppl.length}</div><div class="s">${monthName(m)}, due ${fmtD(reportDue(m))}</div></div>`; })()}</div>
     <div class="card"><div class="card-head"><h3>To do</h3><span class="sub">Letters, meetings, evaluations, sign-offs and renewals, by date</span></div><div class="table-wrap"><table><tbody>
     ${todo.map(t => `<tr class="click" onclick="${t.act}"><td style="width:170px">${badge(t.due)}</td><td><span class="badge">${t.kind}</span> <b>${esc(t.who || "")}</b>${t.who ? ": " : ""}${esc(t.what)}${t.hint ? `<div class="hint" style="margin:0">${esc(t.hint)}</div>` : ""}</td><td class="num">${t.done ? `<button class="sm" onclick="event.stopPropagation();${t.done}">Done</button>` : ""}</td></tr>`).join("") || `<tr><td class="empty">Nothing waiting on you.</td></tr>`}
     </tbody></table></div></div>
@@ -1673,6 +1678,112 @@ function downloadOutput() {
   const rows = outputRows(), cols = ["type", "who", "date", "title", "authors", "venue", "status", "doi", "abstract"];
   const csv = [cols.join(","), ...rows.map(r => cols.map(c => cell(r[c])).join(","))].join("\n");
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = `mckain-lab-output-${outYear}.csv`; a.click();
+}
+
+// Monthly progress reports ---------------------------------------------------------------------------------
+// Grad students and the postdoc. One report per month, due the first Friday of the next month by 5 p.m. Central.
+// Sections follow the lab's monthly progress report template. Drafts are visible only to the person writing.
+const REPORT_START = "2027-01-01";   // first month covered (due February 5, 2027)
+const REPORT_FIELDS = [
+  { k: "did", l: "What I did this month", req: true, h: "Summarize the main things you worked on, project by project. Say what you did and why it mattered rather than listing hours spent." },
+  { k: "results", l: "Key results", req: true, h: "The findings, data or outputs from this month, with numbers where they help. If nothing has reached a result yet, say where each piece of work stands." },
+  { k: "stalled", l: "What went wrong or stalled", req: true, h: "Name anything that failed, slowed down or got stuck, what you think caused it and what you tried. Science that doesn't work is expected." },
+  { k: "plan", l: "Plan for next month", req: true, h: "The specific things you'll do next month, in priority order, so you can both check them against next month's report." },
+  { k: "needs", l: "What I need from Michael", req: true, h: "Feedback, a decision, a signature, an order or an introduction, and when you need it by. Write \"Nothing this month\" if that's true." },
+  { k: "writing", l: "Writing progress (where applicable)", h: "Any manuscript, proposal, chapter or application: what is drafted, what changed this month and when the next draft will come to Michael." },
+  { k: "timeline", l: "Timeline to graduation (where applicable)", grad: true, h: "Your expected graduation term and the next milestones on the way there. Note anything that has moved since last month." },
+  { k: "goals", l: "Progress toward goals (where applicable)", h: "The goals you set together and your own career goals: which are on track and which need attention." },
+  { k: "links", l: "Links to figures, drafts or your project log (optional)", small: true, h: "One per line. Make sure Michael can open them." }];
+const writesReports = p => !isDone(p) && (isGrad(p) || p.position === "postdoc");
+const monthName = m => pDate(m).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+const reportDue = m => { const d = pDate(m), n = new Date(d.getFullYear(), d.getMonth() + 1, 1); return addDays(n, (5 - n.getDay() + 7) % 7); };
+const centralTime = t => new Date(t).toLocaleString("sv-SE", { timeZone: "America/Chicago" });   // "2027-02-05 16:59:00"
+const afterDue = (m, t) => centralTime(t) > iso(reportDue(m)) + " 17:00:59";
+const reportPastDue = m => afterDue(m, Date.now());
+const lastFullMonth = () => iso(new Date(TODAY.getFullYear(), TODAY.getMonth() - 1, 1));
+const reportFor = (p, m) => D.reports.find(r => r.person_id === p.person_id && r.month === m);
+// Months someone reports on, newest first: from their first full month in the lab through this month.
+function reportMonths(p) {
+  const l = pDate(p.lab_start), first = l ? iso(l.getDate() === 1 ? l : new Date(l.getFullYear(), l.getMonth() + 1, 1)) : REPORT_START;
+  const out = [];
+  for (let d = new Date(TODAY.getFullYear(), TODAY.getMonth(), 1); iso(d) >= REPORT_START && iso(d) >= first; d = new Date(d.getFullYear(), d.getMonth() - 1, 1)) out.push(iso(d));
+  return out;
+}
+function reportBadge(m, r) {
+  if (r && r.submitted_at) return `<span class="badge ${afterDue(m, r.submitted_at) ? "warn" : "ok"}">submitted ${fmtD(r.submitted_at)}${afterDue(m, r.submitted_at) ? " · late" : ""}</span>${r.read_at ? ` <span class="badge">${isMentor ? "read" : "read by Michael"}</span>` : isMentor ? ` <span class="badge blue">to read</span>` : ""}`;
+  return `${r ? `<span class="badge blue">draft, only you see it</span> ` : ""}<span class="badge ${reportPastDue(m) ? "bad" : ""}">${reportPastDue(m) ? "was due" : "due"} ${fmtD(reportDue(m))}, 5 p.m.</span>`;
+}
+function reportHTML(r) {
+  return `<div class="update"><h4>${esc(monthName(r.month))} ${reportBadge(r.month, r)}${r.edited_at ? ` <span class="badge">edited ${fmtD(r.edited_at)}</span>` : ""}</h4>
+    <details${isMentor && !r.read_at ? " open" : ""}><summary style="cursor:pointer;font-size:13px;color:var(--teal)">Report</summary>
+      ${r.stage ? `<div class="sec" style="margin-top:8px"><b>Program stage:</b> ${esc(r.stage)}</div>` : ""}
+      ${REPORT_FIELDS.filter(f => r[f.k]).map(f => `<div class="sec" style="margin-top:10px"><b>${esc(f.l.replace(/ \((where applicable|optional)\)/, ""))}</b>\n${f.k === "links" ? r[f.k].split("\n").map(linkify).join("\n") : esc(r[f.k])}</div>`).join("")}</details>
+    ${r.mentor_reply ? `<div class="reply"><b>Michael:</b> ${esc(r.mentor_reply)}</div>` : ""}
+    <div class="no-print" style="margin-top:8px">${isMentor
+      ? `<button class="sm" onclick="replyReport('${r.report_id}')">${r.mentor_reply ? "Edit reply" : "Reply"}</button>${r.read_at ? "" : ` <button class="sm" onclick="readReport('${r.report_id}')">Mark as read</button>`}`
+      : !r.read_at ? `<button class="sm" onclick="editReport('${r.month}')">${r.submitted_at ? "Edit" : "Continue draft"}</button>` : ""}</div></div>`;
+}
+function renderReports(p) {
+  const open = reportMonths(p).filter(m => writesReports(p) && !reportFor(p, m)), list = mine("reports").slice().sort((a, b) => b.month.localeCompare(a.month));
+  const sub = isMentor ? `${esc(p.name)}'s monthly progress reports. Drafts stay hidden until they're submitted. They can edit a report until you mark it read or reply.` : "One report a month, due the first Friday of the next month by 5 p.m. Write it the way you would write an update to a manager: one to two pages, in full sentences. Only you and Michael see it, and he sees it once you submit.";
+  const rows = open.map(m => `<tr><td><b>${esc(monthName(m))}</b></td><td>${reportBadge(m)}</td><td class="num">${isMentor ? `<span class="hint">not submitted</span>` : `<button class="sm primary" onclick="editReport('${m}')">Write report</button>`}</td></tr>`).join("");
+  return head(p, "Monthly reports", sub) +
+    (iso(TODAY) < REPORT_START ? `<div class="callout info">The first report covers ${monthName(REPORT_START)} and is due ${fmtD(reportDue(REPORT_START))} by 5 p.m. You can start it here on ${fmtD(REPORT_START)}.</div>` : "") +
+    (rows ? `<div class="card"><div class="card-head"><h3>${isMentor ? "Not submitted yet" : "To write"}</h3></div><div class="table-wrap"><table><tbody>${rows}</tbody></table></div></div>` : "") +
+    (list.map(reportHTML).join("") || `<div class="card"><div class="empty">No reports yet.</div></div>`);
+}
+// On the person's own Overview: the oldest month that's finished (or nearly) and not submitted yet.
+function reportCallout(p) {
+  if (isMentor || !writesReports(p)) return "";
+  const m = reportMonths(p).filter(m => daysTo(reportDue(m)) <= 10 && !(reportFor(p, m) || {}).submitted_at).pop();
+  if (!m) return "";
+  const late = reportPastDue(m);
+  return `<div class="callout ${late ? "bad" : ""} no-print">Your ${monthName(m)} progress report ${late ? "was" : "is"} due ${fmtD(reportDue(m))} by 5 p.m. <button class="sm primary" onclick="setTab('reports');editReport('${m}')">${reportFor(p, m) ? "Continue draft" : "Write report"}</button></div>`;
+}
+let reportDirty = false;
+window.addEventListener("beforeunload", e => { if (reportDirty) e.preventDefault(); });
+function closeReport() { if (reportDirty && !confirm("Close without saving? What you've typed since the last save will be lost.")) return; reportDirty = false; closeModal(); }
+function editReport(m) {
+  const p = P(), r = reportFor(p, m) || {}, sent = !!r.submitted_at, n = currentSemNo(p);
+  const prev = mine("reports").filter(x => x.month < m && x.plan).sort((a, b) => b.month.localeCompare(a.month))[0];
+  const fields = REPORT_FIELDS.filter(f => !f.grad || isGrad(p));
+  const stage = r.report_id ? r.stage : POS[p.position] + (isGrad(p) && n ? `, semester ${n}` : "");
+  const body = `<p class="hint" style="margin-top:0">Due ${fmtD(reportDue(m))} by 5 p.m. ${sent ? "You can edit this until Michael has read it." : "Save a draft whenever you like. Michael sees it only after you submit."} Sections marked * are needed to submit.</p>
+    ${prev ? `<div class="callout info"><b>Your plan from the ${monthName(prev.month)} report:</b><div style="white-space:pre-wrap">${esc(prev.plan)}</div></div>` : ""}
+    <div class="field"><label for="f-stage">Program stage</label><input id="f-stage" maxlength="200" value="${esc(stage || "")}"></div>
+    ${fields.map(f => `<div class="field"><label for="f-${f.k}" style="font-size:14px;color:var(--evergreen);font-weight:600">${esc(f.l)}${f.req ? " *" : ""}</label><p class="hint" style="margin:0 0 6px">${esc(f.h)}</p><textarea id="f-${f.k}" maxlength="${f.small ? 2000 : 10000}" style="min-height:${f.small ? 60 : 110}px">${esc(r[f.k] || "")}</textarea></div>`).join("")}`;
+  const save = async submit => {
+    const v = { stage: val("f-stage") }; fields.forEach(f => v[f.k] = val("f-" + f.k) || null);
+    const miss = fields.filter(f => f.req && !v[f.k]).map(f => f.l);
+    if ((submit || sent) && miss.length) return mErr(`Still needed: ${miss.join("; ")}.`);
+    if (submit && !sent) { if (!confirm(`Submit your ${monthName(m)} report to Michael?`)) return; v.submitted_at = new Date().toISOString(); }
+    const cur = reportFor(p, m);
+    if (cur) {
+      const { data } = await ok(sb.from("pm_reports").update(v).eq("report_id", cur.report_id).select());
+      if (!data.length) return mErr("Michael has already read this report, so it can't be changed. Copy anything you want to keep and send it to him.");
+    } else await ok(sb.from("pm_reports").insert({ person_id: p.person_id, month: m, ...v }));
+    reportDirty = false; await loadOne("reports"); closeModal(); render(); toast(submit && !sent ? "Submitted" : sent ? "Saved" : "Draft saved");
+  };
+  modal(`${monthName(m)} progress report`, body, () => save(true), sent ? "Save" : "Submit", { wide: true, left: sent ? "" : `${r.report_id ? `<button class="danger" onclick="delReport('${r.report_id}')">Delete draft</button>` : ""}<button class="left" id="m-draft">Save draft</button>` });
+  // A report takes a while to write, so a stray click outside the form doesn't close it and closing asks first.
+  reportDirty = false;
+  document.querySelector("#m-bg .modal").oninput = () => { reportDirty = true; };
+  document.getElementById("m-bg").onclick = null;
+  document.querySelectorAll('#m-bg [onclick="closeModal()"]').forEach(b => { b.onclick = closeReport; });
+  if (!sent) document.getElementById("m-draft").onclick = async e => { e.target.disabled = true; try { await save(false); } catch {} finally { e.target.disabled = false; } };
+}
+async function delReport(id) { if (!confirm("Delete this draft?")) return; await ok(sb.from("pm_reports").delete().eq("report_id", id)); reportDirty = false; await loadOne("reports"); closeModal(); render(); }
+async function readReport(id) { await ok(sb.from("pm_reports").update({ read_at: new Date().toISOString() }).eq("report_id", id)); await loadOne("reports"); render(); toast("Marked as read"); }
+function replyReport(id) {
+  const r = D.reports.find(x => x.report_id === id);
+  modal(`Reply to the ${monthName(r.month)} report`, `<div class="field"><label for="f-r">Your reply (they'll see it)</label><textarea id="f-r" maxlength="10000" style="min-height:140px">${esc(r.mentor_reply || "")}</textarea></div>`, async () => {
+    const now = new Date().toISOString(), t = val("f-r") || null;
+    await ok(sb.from("pm_reports").update({ mentor_reply: t, replied_at: t ? now : null, read_at: r.read_at || now }).eq("report_id", id)); await loadOne("reports"); closeModal(); render(); toast("Saved");
+  });
+}
+function showReports(m) {
+  const ppl = D.people.filter(p => writesReports(p) && reportMonths(p).includes(m)).sort((a, b) => a.name.localeCompare(b.name));
+  modal(`${monthName(m)} reports`, `<p class="hint" style="margin-top:0">Due ${fmtD(reportDue(m))} by 5 p.m. Click one to open that person's reports.</p><div class="table-wrap"><table><tbody>${ppl.map(p => `<tr class="click" onclick="closeModal();openPerson('${p.person_id}');setTab('reports')"><td><b>${esc(p.name)}</b></td><td class="num">${reportFor(p, m) ? reportBadge(m, reportFor(p, m)) : `<span class="badge ${reportPastDue(m) ? "bad" : ""}">not submitted</span>`}</td></tr>`).join("")}</tbody></table></div>`, null, null, { wide: true });
 }
 
 // Private notes --------------------------------------------------------------------------------------------
