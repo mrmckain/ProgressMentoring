@@ -151,7 +151,7 @@
   .ag-sec { margin-bottom: 22px; } .ag-sec h4 { margin: 0 0 4px; font-size: 15px; color: var(--evergreen); display: flex; align-items: center; gap: 8px; }
   .ag-n { width: 21px; height: 21px; border-radius: 50%; background: var(--evergreen); color: #fff; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
   .ag-none { padding: 8px 0; }
-  .act { border-top: 1px solid #eef1ea; padding: 10px 0; font-size: 13.5px; } .act-main { display: flex; justify-content: space-between; gap: 12px; } .act-main > div:last-child { text-align: right; flex: none; }
+  .act { border-top: 1px solid #eef1ea; padding: 10px 0; font-size: 13.5px; } .act-main { display: flex; justify-content: space-between; gap: 12px; } .act-main > div { min-width: 0; } .act-main > div + div { text-align: right; flex: none; }
   .act-tools { display: flex; gap: 8px; margin-top: 7px; align-items: center; flex-wrap: wrap; } .act-tools input { flex: 1; min-width: 140px; padding: 5px 9px; font-size: 13px; } .act-note { font-size: 13px; }
   .seg { display: inline-flex; flex-wrap: wrap; } .seg button { border-radius: 0; margin-left: -1px; } .seg button:first-child { border-radius: 8px 0 0 8px; margin-left: 0; } .seg button:last-child { border-radius: 0 8px 8px 0; }
   .on-done { background: var(--teal) !important; color: #fff !important; } .on-moving { background: var(--blue) !important; color: #fff !important; } .on-stuck { background: var(--danger) !important; color: #fff !important; } .on-warn { background: var(--amber) !important; color: #fff !important; }
@@ -161,6 +161,10 @@
   .ag-foot { border-top: 1px solid var(--line); padding: 12px 16px; display: flex; justify-content: flex-end; gap: 10px; align-items: center; }
   .log-row { display: grid; grid-template-columns: minmax(0, 1fr) 100px 110px 145px 32px; gap: 6px; margin-bottom: 6px; }
   @media (max-width: 700px) { .log-row { grid-template-columns: 1fr 1fr; padding-bottom: 8px; border-bottom: 1px solid var(--line); } .log-row .lr-t { grid-column: 1 / -1; } }
+  .ps { display: flex; gap: 9px; align-items: flex-start; margin: 0; padding: 5px 0; font-size: 13.5px; font-weight: 400; color: var(--ink); cursor: pointer; } .ps input { margin-top: 4px; } .ps .badge { margin-left: auto; }
+  .ps-done { color: var(--muted); text-decoration: line-through; } .ps-bar { display: flex; align-items: center; gap: 10px; margin: 6px 0; } .ps-bar .bar { flex: 1; max-width: 260px; } .ps-bar .hint { margin: 0; }
+  .ps-list { columns: 2 300px; column-gap: 36px; } .ps-list .ps { break-inside: avoid; }
+  .es-row { display: grid; grid-template-columns: minmax(0, 1fr) 145px 32px 32px; gap: 6px; margin-bottom: 6px; }
   .rm-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
   .rm-row { display: flex; gap: 9px; align-items: flex-start; padding: 5px 0; margin: 0; font-size: 13.5px; font-weight: 400; color: var(--ink); cursor: pointer; }
   .rm-row input { margin-top: 4px; }
@@ -1012,15 +1016,40 @@ function editRec(k, id, defaults = {}) {
 // Papers ----------------------------------------------------------------------------------------------
 const PSTAT = { idea: ["", "Idea"], in_prep: ["", "In prep"], submitted: ["blue", "Submitted"], in_review: ["blue", "In review"], revision: ["warn", "Revising"], accepted: ["ok", "Accepted"], published: ["ok", "Published"], preprint: ["blue", "Preprint"] };
 const ROLE = { first: "First author", co_first: "Co-first", coauthor: "Coauthor", senior: "Senior", corresponding: "Corresponding" };
+// Each paper being worked on has a list of steps to check off. Until someone changes them, it shows the usual ones.
+const PAPER_STEPS = ["Question and outline agreed", "Data collected", "Analyses done", "Figures drafted", "Methods and results drafted", "Full draft to Michael", "Coauthor comments in", "Submitted"];
+const WORKING = ["idea", "in_prep", "submitted", "in_review", "revision"];
+const stepsOf = x => Array.isArray(x.steps) ? x.steps : PAPER_STEPS.map(t => ({ t, due: null, done: null }));
+const nextStep = x => stepsOf(x).find(z => !z.done);
+async function saveSteps(id, steps) { const { data } = await ok(sb.from("pm_papers").update({ steps }).eq("paper_id", id).select()); D.papers = D.papers.map(x => x.paper_id === id ? data[0] || x : x); render(); }
+function tickStep(id, i) { const l = stepsOf(D.papers.find(x => x.paper_id === id)).map(z => ({ ...z })); l[i].done = l[i].done ? null : iso(TODAY); return saveSteps(id, l); }
+const stepDue = z => z.done ? `<span class="badge ok">${fmtD(z.done)}</span>` : z.due ? `<span class="badge ${daysTo(z.due) < 0 ? "bad" : daysTo(z.due) <= 14 ? "warn" : ""}">${fmtD(z.due)}${daysTo(z.due) < 0 ? " · late" : ""}</span>` : "";
+const stepRow = (x, z, i) => `<label class="ps"><input type="checkbox" ${z.done ? "checked" : ""} onchange="tickStep('${x.paper_id}',${i})"><span class="${z.done ? "ps-done" : ""}">${esc(z.t)}</span>${stepDue(z)}</label>`;
+const paperBar = x => { const l = stepsOf(x), n = l.filter(z => z.done).length; return `<div class="ps-bar"><div class="bar"><div style="width:${l.length ? 100 * n / l.length : 0}%"></div></div><span class="hint">${n} of ${l.length}</span></div>`; };
+function paperCard(x) {
+  return `<div class="card"><div class="card-head"><div><h3>${esc(x.title)}${missingBadge(paperMissing(x))} <span class="badge ${PSTAT[x.status][0]}">${PSTAT[x.status][1]}</span></h3><span class="sub">${esc([ROLE[x.role], x.journal && "aiming for " + x.journal, x.authors].filter(Boolean).join(" · "))}</span></div><span class="no-print" style="display:flex;gap:6px"><button class="sm" onclick="editSteps('${x.paper_id}')">Steps and dates</button><button class="sm" onclick="editRec('papers','${x.paper_id}')">Edit paper</button></span></div>
+    <div class="card-body">${paperBar(x)}<div class="ps-list">${stepsOf(x).map((z, i) => stepRow(x, z, i)).join("")}</div>${x.notes ? `<p class="hint" style="white-space:pre-wrap">${esc(x.notes)}</p>` : ""}</div></div>`;
+}
+function editSteps(id) {
+  const x = D.papers.find(y => y.paper_id === id);
+  const row = (z = {}) => `<div class="es-row" data-done="${z.done || ""}"><input class="es-t" maxlength="200" aria-label="Step" value="${esc(z.t || "")}" placeholder="Step"><input class="es-d" type="date" aria-label="Due" value="${z.due || ""}"><button class="sm" aria-label="Move up" onclick="const r=this.parentNode;r.previousElementSibling&&r.parentNode.insertBefore(r,r.previousElementSibling)">↑</button><button class="sm" aria-label="Remove" onclick="this.parentNode.remove()">×</button></div>`;
+  modal("Steps and dates", `<p class="hint" style="margin-top:0"><b>${esc(x.title)}</b>. Change these to fit the paper. Dates are optional.</p><div id="es">${stepsOf(x).map(row).join("")}</div><button class="sm" id="es-add">Add a step</button>`, async () => {
+    const l = [...document.querySelectorAll(".es-row")].map(e => ({ t: e.querySelector(".es-t").value.trim(), due: e.querySelector(".es-d").value || null, done: e.dataset.done || null })).filter(z => z.t);
+    if (!l.length) return mErr("Keep at least one step.");
+    await saveSteps(id, l); closeModal(); toast("Saved");
+  }, "Save", { wide: true });
+  document.getElementById("es-add").onclick = () => { document.getElementById("es").insertAdjacentHTML("beforeend", row()); document.querySelector("#es .es-row:last-child .es-t").focus(); };
+}
 function renderPapers(p) {
-  const order = ["published", "accepted", "revision", "in_review", "submitted", "preprint", "in_prep", "idea"];
-  const pp = mine("papers").slice().sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || (b.year || 0) - (a.year || 0));
-  const fa = firstAuthorSubmitted();
-  return head(p, "Papers", "Every paper you're on, from ideas to published. Keep the status current; it feeds your CV and Michael's letters.", `<button class="primary" onclick="editRec('papers')">Add a paper</button>`) +
+  const order = ["revision", "in_prep", "in_review", "submitted", "idea"], fa = firstAuthorSubmitted(), first = x => x.role === "first" || x.role === "co_first";
+  const now = mine("papers").filter(x => WORKING.includes(x.status)).sort((a, b) => first(b) - first(a) || order.indexOf(a.status) - order.indexOf(b.status) || a.created_at.localeCompare(b.created_at));
+  const out = mine("papers").filter(x => !WORKING.includes(x.status)).sort((a, b) => (b.year || 0) - (a.year || 0));
+  return head(p, "Papers", "What's being written, step by step, and what's out. Check steps off as you finish them. This feeds your one-on-one agenda, your CV and Michael's letters.", `<button class="primary" onclick="editRec('papers')">Add a paper</button>`) +
     (p.position === "phd" ? `<div class="callout ${fa ? "info" : ""}">${fa ? "✓ You have a first-author paper submitted. That meets the Ph.D. requirement for the defense." : "Ph.D. requirement: at least one first-author manuscript with data from your Ph.D. must be submitted to a peer-reviewed journal before your defense."}</div>` : "") +
-    `<div class="card"><div class="table-wrap"><table><thead><tr><th>Paper</th><th>Your role</th><th>Status</th><th>Journal</th><th class="num">Year</th></tr></thead><tbody>
-    ${pp.map(x => `<tr class="click" onclick="editRec('papers','${x.paper_id}')"><td><b>${esc(x.title)}</b>${missingBadge(paperMissing(x))}${x.authors ? `<div class="hint" style="margin:0">${esc(x.authors)}</div>` : ""}${x.doi ? `<div class="hint" style="margin:0">doi: ${esc(x.doi)}</div>` : ""}</td><td>${ROLE[x.role]}</td><td><span class="badge ${PSTAT[x.status][0]}">${PSTAT[x.status][1]}</span></td><td>${esc(x.journal || "")}</td><td class="num">${x.year || ""}</td></tr>`).join("") || `<tr><td colspan="5" class="empty">No papers yet.</td></tr>`}
-    </tbody></table></div></div>`;
+    (now.map(paperCard).join("") || `<div class="card"><div class="empty">No papers in progress. Add the next one you're working toward, even if it's only an idea.</div></div>`) +
+    (out.length ? `<div class="card"><div class="card-head"><h3>Published and accepted</h3></div><div class="table-wrap"><table><thead><tr><th>Paper</th><th>Your role</th><th>Status</th><th>Journal</th><th class="num">Year</th></tr></thead><tbody>
+    ${out.map(x => `<tr class="click" onclick="editRec('papers','${x.paper_id}')"><td><b>${esc(x.title)}</b>${missingBadge(paperMissing(x))}${x.authors ? `<div class="hint" style="margin:0">${esc(x.authors)}</div>` : ""}${x.doi ? `<div class="hint" style="margin:0">doi: ${esc(x.doi)}</div>` : ""}</td><td>${ROLE[x.role]}</td><td><span class="badge ${PSTAT[x.status][0]}">${PSTAT[x.status][1]}</span></td><td>${esc(x.journal || "")}</td><td class="num">${x.year || ""}</td></tr>`).join("")}
+    </tbody></table></div></div>` : "");
 }
 
 // Activities --------------------------------------------------------------------------------------------
@@ -1873,7 +1902,7 @@ const AG_FIELDS = [
   { k: "plan", l: "What I'll do before the next meeting", req: true, h: "One per line. These become your action items once you've agreed on them together.", ph: "Finish the second set of extractions\nSend Michael a draft of the abstract" }];
 const openAgenda = pid => D.agendas.find(a => a.person_id === pid && !a.meeting_id);
 const openActs = pid => D.actions.filter(a => a.person_id === pid && ["open", "moving", "stuck"].includes(a.status)).sort((a, b) => (a.due_on || "9999").localeCompare(b.due_on || "9999"));
-const papersMoving = pid => D.papers.filter(x => x.person_id === pid && ["idea", "in_prep", "submitted", "in_review", "revision"].includes(x.status));
+const papersMoving = pid => D.papers.filter(x => x.person_id === pid && WORKING.includes(x.status));
 const AG_PSTAT = { idea: "idea", in_prep: "in prep", submitted: "submitted", in_review: "in review", revision: "revising", accepted: "accepted", published: "published", preprint: "preprint" };
 // The next regular meeting day that hasn't been logged yet.
 function nextOne(p) {
@@ -1919,9 +1948,9 @@ function actDue(a) {
   return `<span class="badge ${a.status === "done" ? "ok" : d < 0 ? "bad" : d <= 7 ? "warn" : ""}">${fmtD(a.due_on)}${a.status !== "done" && d < 0 ? " · late" : ""}</span>${moved}`;
 }
 function actRow(a) {
-  const yours = isMentor ? a.owner === "michael" : a.owner === "them", paper = a.paper_id && D.papers.find(x => x.paper_id === a.paper_id);
+  const yours = isMentor ? a.owner === "michael" : a.owner === "them";
   const btn = (s, l) => `<button class="sm${a.status === s ? " on-" + s : ""}" aria-pressed="${a.status === s}" onclick="setAct('${a.action_id}',{status:'${a.status === s ? "open" : s}'})">${l}</button>`;
-  return `<div class="act"><div class="act-main"><div><b>${esc(a.title)}</b>${a.owner === "michael" ? ` <span class="badge">${isMentor ? "yours" : "Michael"}</span>` : ""}${paper ? ` <span class="badge blue">${AG_PSTAT[paper.status]}</span>` : ""}</div><div>${actDue(a)}</div></div>
+  return `<div class="act"><div class="act-main"><div><b>${esc(a.title)}</b>${a.owner === "michael" ? ` <span class="badge">${isMentor ? "yours" : "Michael"}</span>` : ""}</div><div>${actDue(a)}</div></div>
     <div class="act-tools no-print">${yours ? `<span class="seg">${btn("done", "Done")}${btn("moving", "On track")}${btn("stuck", "Stuck")}</span><input value="${esc(a.note || "")}" maxlength="2000" aria-label="Note on ${esc(a.title)}" placeholder="${a.status === "stuck" ? "What's in the way?" : "Short note (optional)"}" onchange="setAct('${a.action_id}',{note:this.value.trim()||null})">`
       : `<span class="badge ${ACT[a.status][0]}">${ACT[a.status][1]}</span>${a.note ? `<span class="act-note">${esc(a.note)}</span>` : ""}`}${isMentor ? `<button class="sm" onclick="editAct('${a.action_id}')">Edit</button>` : ""}</div></div>`;
 }
@@ -1933,7 +1962,7 @@ function editAct(id, preset) {
     <div><label for="f-d">Due</label><input id="f-d" type="date" value="${a.due_on || ""}"></div>${id ? `<div><label>Status</label>${sel("f-s", Object.entries(ACT).map(([k, x]) => [k, cap(x[1])]), a.status)}</div>` : ""}</div>
     <p class="hint">${esc(P().name)} sees this on every agenda until it's done or dropped. If you move the date, the original stays next to it.</p>`, async () => {
     const v = { title: val("f-t"), kind: val("f-k"), owner: val("f-o"), due_on: val("f-d") }; if (!v.title) return mErr("Say what it is.");
-    if (id) await ok(sb.from("pm_actions").update({ ...v, status: val("f-s") }).eq("action_id", id)); else await ok(sb.from("pm_actions").insert({ ...v, person_id: personId, paper_id: a.paper_id || null }));
+    if (id) await ok(sb.from("pm_actions").update({ ...v, status: val("f-s") }).eq("action_id", id)); else await ok(sb.from("pm_actions").insert({ ...v, person_id: personId }));
     await loadOne("actions"); closeModal(); render(); toast("Saved");
   });
 }
@@ -1956,6 +1985,7 @@ function worthRaising(p) {
   acts.filter(a => a.first_due && a.due_on > a.first_due).forEach(a => out.push(`The date has moved: ${a.title}, first due ${fmtD(a.first_due)}`));
   if (!isDone(p)) { const over = steps(p).filter(s => s.state === "overdue" && !s.optional); if (over.length) out.push(`Overdue milestone${over.length > 1 ? "s" : ""}: ${over.slice(0, 3).map(s => s.title).join("; ")}${over.length > 3 ? `; and ${over.length - 3} more` : ""}`); }
   if ((isGrad(p) || p.position === "postdoc") && !papersMoving(p.person_id).length && !acts.some(a => a.kind === "product")) out.push("No papers in progress or products listed. What's the next thing coming out, and when?");
+  papersMoving(p.person_id).forEach(x => stepsOf(x).filter(z => !z.done && z.due && daysTo(z.due) < 0).forEach(z => out.push(`Paper step past due: ${z.t} (${x.title}), ${fmtD(z.due)}`)));
   if (isGrad(p) && !pDate(p.expected_grad)) out.push("No expected graduation date on their profile.");
   if (writesReports(p)) reportMonths(p).filter(m => reportPastDue(m) && !(reportFor(p, m) || {}).submitted_at).forEach(m => out.push(`No ${monthName(m)} report yet.`));
   return out;
@@ -1978,14 +2008,17 @@ function renderAgenda(p) {
   const doneNow = doneSince(pid);
   const steps1 = acts.concat(doneNow).sort((x, y) => (x.due_on || "9999").localeCompare(y.due_on || "9999") || x.created_at.localeCompare(y.created_at) || x.action_id.localeCompare(y.action_id)),   // done items keep their place, so rows don't jump under your finger
     todo = steps1.filter(x => x.kind === "action"), prods = steps1.filter(x => x.kind === "product");
-  const papers = papersMoving(pid).filter(x => !prods.some(y => y.paper_id === x.paper_id)), dates = agendaDates(p), opps = agendaOpps(p);
+  const papers = papersMoving(pid), dates = agendaDates(p), opps = agendaOpps(p);
   const ready = agVal(pid, "ready_at"), started = AG_FIELDS.some(f => agVal(pid, f.k)), topics = agVal(pid, "mentor_topics");
   const prevRep = mine("reports").filter(r => r.plan && r.submitted_at).sort((x, y) => y.month.localeCompare(x.month))[0], fresh = sinceLast(p);
   const mood = agVal(pid, "mood"), sec = (n, t, sub, body) => `<section class="ag-sec"><h4><span class="ag-n">${n}</span>${t}</h4>${sub ? `<p class="hint">${sub}</p>` : ""}${body}</section>`;
   const badge = ready ? `<span class="badge ok">ready ${fmtD(new Date(ready))}</span>` : started ? `<span class="badge blue">started</span>` : `<span class="badge">not started</span>`;
   const raise = isMentor ? worthRaising(p) : [];
-  const s1 = sec(1, "What you agreed last time", isMentor ? "" : "Tap where each one stands.", (todo.map(actRow).join("") || `<p class="hint ag-none">Nothing carried over. What you agree on at this meeting shows up here next time.</p>`));
-  const s2 = sec(2, "What's coming out", isMentor ? "" : "Papers, drafts, datasets and submissions, with the dates you've agreed on.", prods.map(actRow).join("") + papers.map(x => `<div class="act"><div class="act-main"><div><b>${esc(x.title)}</b> <span class="badge blue">${AG_PSTAT[x.status]}</span></div><div>${isMentor ? `<button class="sm" onclick="editAct(null,{title:decodeURIComponent('${encodeURIComponent(x.title).replace(/'/g, "%27")}'),paper_id:'${x.paper_id}'})">Set a date</button>` : `<span class="hint">no date yet</span>`}</div></div></div>`).join("") + (prods.length || papers.length ? "" : `<p class="hint ag-none">Nothing listed yet.${isMentor ? "" : ` Add papers you're working on in the Papers tab.`}</p>`) + (isMentor ? `<button class="sm no-print" style="margin-top:8px" onclick="editAct()">Add a product or action item</button>` : ""));
+  const l1 = lastOne(pid), cm = mine("reviews").filter(r => pDate(r.held_on) <= TODAY).sort((x, y) => y.held_on.localeCompare(x.held_on))[0];
+  const since = cm && (!l1 || cm.held_on > l1.held_on) ? `Last meeting: ${cm.kind === "annual" ? "committee meeting" : REVKIND[cm.kind].toLowerCase()}, ${fmtD(cm.held_on)}.` : l1 ? `Last one-on-one: ${fmtD(l1.held_on)}.` : "";
+  const s1 = sec(1, "What you agreed on", [since, !isMentor && todo.length && "Tap where each one stands."].filter(Boolean).join(" "), (todo.map(actRow).join("") || `<p class="hint ag-none">Nothing on the list yet. What you agree on at each meeting stays here until it's done.</p>`) + (isMentor ? `<button class="sm no-print" style="margin-top:8px" onclick="editAct(null,{kind:'action'})">Add an action item</button>` : ""));
+  const pRow = x => { const l = stepsOf(x), i = l.findIndex(z => !z.done); return `<div class="act"><div class="act-main"><div><a onclick="setTab('papers')" style="font-weight:700;color:var(--ink)">${esc(x.title)}</a> <span class="badge">paper</span> <span class="badge blue">${AG_PSTAT[x.status]}</span></div></div>${paperBar(x)}${i < 0 ? "" : `<div class="hint" style="margin:2px 0 0">Next step</div>${stepRow(x, l[i], i)}`}</div>`; };
+  const s2 = sec(2, "What's coming out", "", papers.map(pRow).join("") + prods.map(actRow).join("") + (prods.length || papers.length ? "" : `<p class="hint ag-none">Nothing listed yet.${isMentor ? "" : ` Add the paper you're working toward on the Papers tab.`}</p>`) + (isMentor ? `<button class="sm no-print" style="margin-top:8px" onclick="editAct()">Add a product</button>` : ""));
   const s3 = sec(3, "Dates ahead", "", (dates.map(x => `<div class="ag-date"><span class="badge ${daysTo(x.d) < 0 ? "bad" : daysTo(x.d) <= 14 ? "warn" : ""}">${fmtD(x.d)}</span><span>${esc(x.t)}${x.n ? `<span class="hint"> · ${esc(x.n)}</span>` : ""}</span></div>`).join("") || `<p class="hint ag-none">Nothing in the next 75 days.</p>`) + (opps.length ? `<p class="hint" style="margin:8px 0 2px">Open to ${isMentor ? first : "you"}, due soon</p>${opps.map(o => `<div class="ag-date"><span class="badge ${daysTo(o.due_on) <= 14 ? "warn" : ""}">${fmtD(o.due_on)}</span><span>${esc(o.title)}${oppLink(o, "details")}</span></div>`).join("")}` : ""));
   const q = f => isMentor ? `<div class="ag-q"><b>${f.l.replace(/\bI'm\b/, "they're").replace(/\bI'll\b/, "they'll").replace(/\bI\b/, "they")}</b><div class="ag-ans">${agVal(pid, f.k) ? rich(agVal(pid, f.k)) : `<span class="hint">Nothing yet.</span>`}</div></div>`
     : `<div class="ag-q"><label for="ag-${f.k}">${f.l}${f.req ? "" : ` <span class="hint">(if anything)</span>`}</label><p class="hint">${f.h}</p>
@@ -2059,7 +2092,7 @@ function renderOnes(p) {
       ${o.next_steps ? `<div class="sec"><b>Next steps:</b><div style="white-space:pre-wrap">${esc(o.next_steps)}</div></div>` : `<div class="hint" style="margin:0">No next steps written.</div>`}
       ${isMentor && n.notes ? `<div class="sec private" style="margin-top:8px;padding:8px 10px;border-radius:7px"><b>Your notes</b> <span class="hint">(only you)</span><div style="white-space:pre-wrap">${esc(n.notes)}</div></div>` : ""}${pastAgenda(o)}</div>`; };
   return head(p, "One-on-ones", sub, tools) +
-    (isDone(p) ? "" : renderAgenda(p)) + `<div class="card"><div class="card-head"><h3>Past meetings</h3><span class="sub">${list.length} logged</span></div><div class="card-body">${list.map(entry).join("") || `<p class="hint" style="margin:0">${isMentor ? "Nothing logged yet." : "Nothing here yet."}</p>`}</div></div>`;
+    (isDone(p) ? "" : renderAgenda(p)) + (list.length ? `<div class="card"><div class="card-head"><h3>Past one-on-ones</h3><span class="sub">${list.length} logged</span></div><div class="card-body">${list.map(entry).join("")}</div></div>` : "");
 }
 function editOneSched() {
   const p = P(); const sel = (idv, opts, v) => `<select id="${idv}">${opts.map(([k, l]) => `<option value="${k}" ${String(v ?? "") === String(k) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
