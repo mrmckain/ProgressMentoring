@@ -146,25 +146,24 @@
   .com-row { display: grid; grid-template-columns: 1.2fr 1fr 1fr 130px 32px; gap: 8px; margin-bottom: 8px; }
   @media (max-width: 640px) { .com-row { grid-template-columns: 1fr 1fr; } }
 
-  .ag-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
-  @media (max-width: 900px) { .ag-cols { grid-template-columns: 1fr; gap: 0; } }
-  .ag-sec { margin-bottom: 22px; } .ag-sec h4 { margin: 0 0 4px; font-size: 15px; color: var(--evergreen); display: flex; align-items: center; gap: 8px; }
-  .ag-n { width: 21px; height: 21px; border-radius: 50%; background: var(--evergreen); color: #fff; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
-  .ag-none { padding: 8px 0; }
-  .act { border-top: 1px solid #eef1ea; padding: 10px 0; font-size: 13.5px; } .act-main { display: flex; justify-content: space-between; gap: 12px; } .act-main > div { min-width: 0; } .act-main > div + div { text-align: right; flex: none; }
+  .ag { max-width: 840px; } .ag-sec { margin-bottom: 26px; } .ag-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; } .ag-h h4 { margin: 0; font-size: 16px; color: var(--evergreen); } .ag-sec > .hint { margin: 4px 0; }
+  .ln, .ln-d { border-top: 1px solid var(--line); font-size: 14px; } .ln summary, .ln-d { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; align-items: baseline; } .ln summary { cursor: pointer; list-style: none; } .ln summary::-webkit-details-marker { display: none; }
+  .ln-t::before { content: "›"; display: inline-block; width: 14px; color: var(--muted); transition: transform .1s; } .ln[open] .ln-t::before { transform: rotate(90deg) translateX(1px); } .ln summary:hover .ln-t { color: var(--teal); }
+  .ln-r { flex: none; color: var(--muted); font-size: 13px; text-align: right; } .ln-late { color: #a3261b; font-weight: 600; } .ln-b { padding: 0 0 12px 14px; } .ln-b .hint { margin: 0 0 4px; } .ln-b ul { margin: 0; padding-left: 18px; } .ln-k { margin: 8px 0 2px; font-size: 12.5px; color: var(--muted); } .ln-done .ln-t { color: var(--muted); text-decoration: line-through; }
+  .ag-t { min-height: 42px; field-sizing: content; } .ag-m { margin: 6px 0; font-size: 14px; }
+  @media (max-width: 560px) { .ln summary, .ln-d { gap: 8px; } .ln-r { max-width: 45%; } }
   .act-tools { display: flex; gap: 8px; margin-top: 7px; align-items: center; flex-wrap: wrap; } .act-tools input { flex: 1; min-width: 140px; padding: 5px 9px; font-size: 13px; } .act-note { font-size: 13px; }
   .seg { display: inline-flex; flex-wrap: wrap; } .seg button { border-radius: 0; margin-left: -1px; } .seg button:first-child { border-radius: 8px 0 0 8px; margin-left: 0; } .seg button:last-child { border-radius: 0 8px 8px 0; }
   .on-done { background: var(--teal) !important; color: #fff !important; } .on-moving { background: var(--blue) !important; color: #fff !important; } .on-stuck { background: var(--danger) !important; color: #fff !important; } .on-warn { background: var(--amber) !important; color: #fff !important; }
   .ag-date { display: flex; gap: 10px; font-size: 13.5px; padding: 4px 0; align-items: baseline; }
   .ag-q { margin: 14px 0; } .ag-q > label, .ag-q > b { font-size: 14px; color: var(--evergreen); font-weight: 600; } .ag-q > .hint { margin: 0 0 6px; } .ag-ans { white-space: pre-wrap; font-size: 13.5px; margin-top: 2px; overflow-wrap: anywhere; }
-  .ag-known { background: var(--teal-soft); border-radius: 7px; padding: 7px 10px; font-size: 12.5px; margin-bottom: 6px; }
   .ag-foot { border-top: 1px solid var(--line); padding: 12px 16px; display: flex; justify-content: flex-end; gap: 10px; align-items: center; }
   .log-row { display: grid; grid-template-columns: minmax(0, 1fr) 100px 110px 145px 32px; gap: 6px; margin-bottom: 6px; }
   @media (max-width: 700px) { .log-row { grid-template-columns: 1fr 1fr; padding-bottom: 8px; border-bottom: 1px solid var(--line); } .log-row .lr-t { grid-column: 1 / -1; } }
   .ps { display: flex; gap: 9px; align-items: flex-start; margin: 0; padding: 5px 0; font-size: 13.5px; font-weight: 400; color: var(--ink); cursor: pointer; } .ps input { margin-top: 4px; } .ps .badge { margin-left: auto; }
   .ps-done { color: var(--muted); text-decoration: line-through; } .ps-bar { display: flex; align-items: center; gap: 10px; margin: 6px 0; } .ps-bar .bar { flex: 1; max-width: 260px; } .ps-bar .hint { margin: 0; }
   .res { font-size: 13px; background: var(--teal-soft); border-radius: 7px; padding: 6px 10px; margin: 4px 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; break-inside: avoid; } .ps + .res { margin-left: 24px; }
-  .got { border: 1px solid var(--line); border-left: 4px solid var(--teal); border-radius: 8px; padding: 10px 14px; margin-bottom: 18px; font-size: 13.5px; } .got > b { color: var(--evergreen); font-size: 14px; } .got-r { border-top: 1px solid #eef1ea; padding: 8px 0; margin-top: 6px; white-space: pre-wrap; } .got-r > div { white-space: normal; }
+  .got-r { border-top: 1px solid var(--line); padding: 9px 0; font-size: 14px; }
   .ps-list { columns: 2 300px; column-gap: 36px; } .ps-list .ps { break-inside: avoid; }
   .es-row { display: grid; grid-template-columns: minmax(0, 1fr) 145px 32px 32px; gap: 6px; margin-bottom: 6px; }
   .ps span:nth-child(2) { min-width: 0; } .pc-info { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px 36px; font-size: 13.5px; } .pc-h { display: flex; align-items: center; gap: 10px; color: var(--evergreen); font-size: 14px; } .pc-h .hint { margin: 0; }
@@ -1968,10 +1967,11 @@ const lastFlag = pid => { const l = lastOne(pid); return l && flagOf(l.meeting_i
 const ACT = { open: ["", "no answer yet"], moving: ["blue", "on track"], stuck: ["bad", "stuck"], done: ["ok", "done"], dropped: ["", "dropped"] };
 const MOOD = { good: ["ok", "Good"], ok: ["blue", "OK"], stretched: ["warn", "Stretched thin"], struggling: ["bad", "Struggling"] };
 const AG_FIELDS = [
-  { k: "need", l: "What I need from this meeting", req: true, h: "Decisions, feedback or help, most important first, one per line. For a decision, say which way you're leaning and why.", ph: "Which dataset should I move forward with? I'm leaning toward the first one because…" },
-  { k: "shows", l: "What's new since last time", req: true, h: "Results or changes to talk through, with the numbers that matter. Paste a link to slides or figures if you have them." },
-  { k: "stuck", l: "Where I'm stuck", h: "What you've tried and what you think is going on. Leave it blank if nothing is." },
-  { k: "plan", l: "What I'll do before the next meeting", req: true, h: "One per line. These become your action items once you've agreed on them together.", ph: "Finish the second set of extractions\nSend Michael a draft of the abstract" }];
+  { k: "need", l: "What I need from this meeting", req: true, ph: "Decisions, feedback or help, most important first" },
+  { k: "stuck", l: "Where I'm stuck", ph: "What you've tried and what you think is going on" },
+  { k: "shows", l: "Anything else new", ph: "Results or changes that aren't on the lists above. Links are fine" },
+  { k: "plan", l: "What I'll do before the next meeting", req: true, ph: "One per line. These become your to-do list" },
+];
 const openAgenda = pid => D.agendas.find(a => a.person_id === pid && !a.meeting_id);
 const openActs = pid => D.actions.filter(a => a.person_id === pid && ["open", "moving", "stuck"].includes(a.status)).sort((a, b) => (a.due_on || "9999").localeCompare(b.due_on || "9999"));
 const papersMoving = pid => D.papers.filter(x => x.person_id === pid && WORKING.includes(x.status));
@@ -2018,23 +2018,20 @@ async function setAct(id, v) { const r = await ok(sb.from("pm_actions").update(v
 const REVIEW_DAYS = 7;
 const reviewBy = due => due ? iso(addDays(pDate(due), -REVIEW_DAYS)) : null;
 const awaiting = a => a.review_on && !a.sent_on && a.status !== "done";
-function actDue(a) {
-  if (a.review_on && a.status !== "done") {
-    const d = daysTo(a.review_on);
-    return `${a.sent_on ? `<span class="badge ok">sent to Michael ${fmtD(a.sent_on)}</span>` : `<span class="badge ${d < 0 ? "bad" : d <= 7 ? "warn" : ""}">to Michael by ${fmtD(a.review_on)}${d < 0 ? " · late" : ""}</span>`}<div class="hint" style="margin:0">due ${fmtD(a.due_on)}${a.first_due && a.first_due !== a.due_on ? `, was ${fmtD(a.first_due)}` : ""}</div>`;
-  }
-  if (!a.due_on) return `<span class="hint">no date</span>`;
-  const d = daysTo(a.due_on), moved = a.first_due && a.first_due !== a.due_on ? `<div class="hint" style="margin:0">was ${fmtD(a.first_due)}</div>` : "";
-  return `<span class="badge ${a.status === "done" ? "ok" : d < 0 ? "bad" : d <= 7 ? "warn" : ""}">${fmtD(a.due_on)}${a.status !== "done" && d < 0 ? " · late" : ""}</span>${moved}`;
-}
 function finishAct(id) { const a = D.actions.find(x => x.action_id === id); askResult(a.title, a.result, false, t => setAct(id, { status: "done", result: t })); }
 function editActResult(id) { const a = D.actions.find(x => x.action_id === id); askResult(a.title, a.result, false, t => setAct(id, { result: t })); }
+// One line per item. Click it for the controls and details; what's open stays open when the page redraws.
+const agOpen = new Set();
+const agLine = (key, title, right, body, cls) => `<details class="ln ${cls || ""}" ${agOpen.has(key) ? "open" : ""} ontoggle="agOpen[this.open?'add':'delete']('${key}')"><summary><span class="ln-t">${title}</span><span class="ln-r">${right}</span></summary><div class="ln-b">${body}</div></details>`;
 function actRow(a) {
-  const yours = isMentor ? a.owner === "michael" : a.owner === "them";
-  const btn = (s, l) => `<button class="sm${a.status === s ? " on-" + s : ""}" aria-pressed="${a.status === s}" onclick="${s === "done" && a.status !== "done" ? `finishAct('${a.action_id}')` : `setAct('${a.action_id}',{status:'${a.status === s ? "open" : s}'})`}">${l}</button>`;
-  return `<div class="act"><div class="act-main"><div><b>${esc(a.title)}</b>${a.owner === "michael" ? ` <span class="badge">${isMentor ? "yours" : "Michael"}</span>` : ""}</div><div>${actDue(a)}</div></div>
-    <div class="act-tools no-print">${yours ? `<span class="seg">${btn("done", "Done")}${btn("moving", "On track")}${btn("stuck", "Stuck")}</span>${a.review_on && a.owner === "them" && a.status !== "done" ? `<button class="sm" onclick="setAct('${a.action_id}',{sent_on:${a.sent_on ? "null" : "iso(TODAY)"}})">${a.sent_on ? "Not sent yet" : "Sent to Michael"}</button>` : ""}<input value="${esc(a.note || "")}" maxlength="2000" aria-label="Note on ${esc(a.title)}" placeholder="${a.status === "stuck" ? "What's in the way?" : "Short note (optional)"}" onchange="setAct('${a.action_id}',{note:this.value.trim()||null})">`
-      : `<span class="badge ${ACT[a.status][0]}">${ACT[a.status][1]}</span>${a.note ? `<span class="act-note">${esc(a.note)}</span>` : ""}`}${isMentor ? `<button class="sm" onclick="editAct('${a.action_id}')">Edit</button>` : ""}</div>${a.status === "done" ? resultLine(a.result, `editActResult('${a.action_id}')`) : ""}</div>`;
+  const yours = isMentor ? a.owner === "michael" : a.owner === "them", id = a.action_id, done = a.status === "done";
+  const btn = (s, l) => `<button class="sm${a.status === s ? " on-" + s : ""}" aria-pressed="${a.status === s}" onclick="${s === "done" && !done ? `finishAct('${id}')` : `setAct('${id}',{status:'${a.status === s ? "open" : s}'})`}">${l}</button>`;
+  const due = a.review_on && !a.sent_on ? a.review_on : a.due_on, late = due && daysTo(due) < 0;
+  const right = done ? `<span class="badge ok">done</span>` : [a.owner === "michael" ? (isMentor ? "yours" : "Michael") : "", a.status !== "open" ? `<span class="badge ${ACT[a.status][0]}">${ACT[a.status][1]}</span>` : "", due ? `<span class="${late ? "ln-late" : ""}">${a.review_on && !a.sent_on ? "to Michael " : ""}${fmtD(due)}${late ? ", late" : ""}</span>` : ""].filter(Boolean).join(" ");
+  const facts = [a.review_on && (a.sent_on ? `Sent to Michael ${fmtD(a.sent_on)}` : `To Michael by ${fmtD(a.review_on)}`), a.due_on && `Due ${fmtD(a.due_on)}`, a.first_due && a.first_due !== a.due_on && `first set for ${fmtD(a.first_due)}`].filter(Boolean).join(" · ");
+  return agLine(id, esc(a.title), right, `${facts ? `<p class="hint">${facts}</p>` : ""}${done ? resultLine(a.result, `editActResult('${id}')`) : ""}
+    <div class="act-tools no-print">${yours ? `<span class="seg">${btn("done", "Done")}${btn("moving", "On track")}${btn("stuck", "Stuck")}</span>${a.review_on && a.owner === "them" && !done ? `<button class="sm" onclick="setAct('${id}',{sent_on:${a.sent_on ? "null" : "iso(TODAY)"}})">${a.sent_on ? "Not sent yet" : "Sent to Michael"}</button>` : ""}<input value="${esc(a.note || "")}" maxlength="2000" aria-label="Note on ${esc(a.title)}" placeholder="${a.status === "stuck" ? "What's in the way?" : "Short note (optional)"}" onchange="setAct('${id}',{note:this.value.trim()||null})">`
+      : a.note ? `<span class="act-note">${esc(a.note)}</span>` : a.status === "open" ? `<span class="hint">No update yet.</span>` : ""}${isMentor ? `<button class="sm" onclick="editAct('${id}')">Edit</button>` : ""}</div>`, done ? "ln-done" : "");
 }
 function editAct(id, preset) {
   const a = id ? D.actions.find(x => x.action_id === id) : { kind: "product", owner: "them", ...preset };
@@ -2091,48 +2088,46 @@ function newResults(p) {
   mine("papers").forEach(x => stepsOf(x).forEach(z => { if (z.done && z.at && Date.parse(z.at) > t0) out.push({ t: z.t, r: z.result, d: z.done, w: x.title }); }));
   return out.sort((a, b) => (b.d || "").localeCompare(a.d || ""));
 }
-function sinceLast(p) {
-  const d0 = iso(new Date(sinceWhen(p))), after = d => d && d > d0, out = newResults(p).map(x => x.t);
-  mine("ms").filter(m => after(m.done_on)).forEach(m => { const s = steps(p).find(x => x.key === m.key); if (s) out.push(s.title); });
-  mine("papers").filter(x => after(x.submitted_on) || after(x.published_on)).forEach(x => out.push(`${cap(AG_PSTAT[x.status])}: ${x.title}`));
-  return out;
-}
 const lines = t => String(t || "").split("\n").map(x => x.replace(/^\s*(?:[-•*]|\d+[.)])\s*/, "").trim()).filter(Boolean);
 const rich = t => esc(t).replace(/https?:\/\/[^\s<]+/g, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
 
 function renderAgenda(p) {
-  const pid = p.person_id, a = openAgenda(pid), d = agendaDate(p), acts = openActs(pid), first = p.name.split(" ")[0];
-  const doneNow = doneSince(pid);
-  const steps1 = acts.concat(doneNow).sort((x, y) => (x.due_on || "9999").localeCompare(y.due_on || "9999") || x.created_at.localeCompare(y.created_at) || x.action_id.localeCompare(y.action_id)),   // done items keep their place, so rows don't jump under your finger
-    todo = steps1.filter(x => x.kind === "action"), prods = steps1.filter(x => x.kind === "product");
-  const papers = papersMoving(pid), dates = agendaDates(p), opps = agendaOpps(p);
-  const ready = agVal(pid, "ready_at"), started = AG_FIELDS.some(f => agVal(pid, f.k)), topics = agVal(pid, "mentor_topics");
-  const prevRep = mine("reports").filter(r => r.plan && r.submitted_at).sort((x, y) => y.month.localeCompare(x.month))[0], fresh = sinceLast(p);
-  const mood = agVal(pid, "mood"), sec = (n, t, sub, body) => `<section class="ag-sec"><h4><span class="ag-n">${n}</span>${t}</h4>${sub ? `<p class="hint">${sub}</p>` : ""}${body}</section>`;
-  const badge = ready ? `<span class="badge ok">ready ${fmtD(new Date(ready))}</span>` : started ? `<span class="badge blue">started</span>` : `<span class="badge">not started</span>`;
-  const raise = isMentor ? worthRaising(p) : [], got = isMentor ? newResults(p) : [];
-  const l1 = lastOne(pid), cm = mine("reviews").filter(r => pDate(r.held_on) <= TODAY).sort((x, y) => y.held_on.localeCompare(x.held_on))[0];
-  const since = cm && (!l1 || cm.held_on > l1.held_on) ? `Last meeting: ${cm.kind === "annual" ? "committee meeting" : REVKIND[cm.kind].toLowerCase()}, ${fmtD(cm.held_on)}.` : l1 ? `Last one-on-one: ${fmtD(l1.held_on)}.` : "";
-  const s1 = sec(1, "What you agreed on", [since, !isMentor && todo.length && "Tap where each one stands."].filter(Boolean).join(" "), (cm && since.startsWith("Last meeting") && cm.notes ? `<details class="ag-asks"><summary>Notes from that meeting</summary><div class="ag-ans">${rich(cm.notes)}</div></details>` : "") + (todo.map(actRow).join("") || `<p class="hint ag-none">Nothing on the list yet. What you agree on at each meeting stays here until it's done.</p>`) + (isMentor ? `<button class="sm no-print" style="margin-top:8px" onclick="editAct(null,{kind:'action'})">Add an action item</button>` : ""));
-  const pRow = x => { const l = stepsOf(x), i = l.findIndex(z => !z.done && !z.from), q = openAsks(x), lk = linksOf(x); return `<div class="act"><div class="act-main"><div><a onclick="setTab('papers')" style="font-weight:700;color:var(--ink)">${esc(x.title)}</a> <span class="badge">paper</span> <span class="badge blue">${AG_PSTAT[x.status]}</span></div></div>${paperBar(x)}${i < 0 ? "" : `<div class="hint" style="margin:2px 0 0">Next step</div>${stepRow(x, l[i], i)}`}${q.length ? `<details class="ag-asks"><summary>${q.length} open from ${esc([...new Set(q.map(o => o.z.from))].join("; "))}</summary>${q.map(o => stepRow(x, o.z, o.i)).join("")}</details>` : ""}${lk.length ? `<div class="hint">${lk.map(z => `<a href="${esc(z.url)}" target="_blank" rel="noopener">${esc(z.label || "Link")} ↗</a>`).join(" · ")}</div>` : ""}</div>`; };
-  const s2 = sec(2, "What's coming out", "", prods.filter(x => x.due_on).map(actRow).join("") + papers.map(pRow).join("") + prods.filter(x => !x.due_on).map(actRow).join("") + (prods.length || papers.length ? "" : `<p class="hint ag-none">Nothing listed yet.${isMentor ? "" : ` Add the paper you're working toward on the Papers tab.`}</p>`) + (isMentor ? `<button class="sm no-print" style="margin-top:8px" onclick="editAct()">Add a product</button>` : ""));
-  const s3 = sec(3, "Dates ahead", "", (dates.map(x => `<div class="ag-date"><span class="badge ${daysTo(x.d) < 0 ? "bad" : daysTo(x.d) <= 14 ? "warn" : ""}">${fmtD(x.d)}</span><span>${esc(x.t)}${x.n ? `<span class="hint"> · ${esc(x.n)}</span>` : ""}</span></div>`).join("") || `<p class="hint ag-none">Nothing in the next 75 days.</p>`) + (opps.length ? `<p class="hint" style="margin:8px 0 2px">Open to ${isMentor ? first : "you"}, due soon</p>${opps.map(o => `<div class="ag-date"><span class="badge ${daysTo(o.due_on) <= 14 ? "warn" : ""}">${fmtD(o.due_on)}</span><span>${esc(o.title)}${oppLink(o, "details")}</span></div>`).join("")}` : ""));
-  const q = f => isMentor ? `<div class="ag-q"><b>${f.k === "need" ? `${esc(first)}'s topics: what they need from this meeting` : f.l.replace(/\bI'm\b/, "they're").replace(/\bI'll\b/, "they'll").replace(/\bI\b/, "they")}</b><div class="ag-ans">${agVal(pid, f.k) ? rich(agVal(pid, f.k)) : `<span class="hint">Nothing yet.</span>`}</div></div>`
-    : `<div class="ag-q"><label for="ag-${f.k}">${f.l}${f.req ? "" : ` <span class="hint">(if anything)</span>`}</label><p class="hint">${f.h}</p>
-      ${f.k === "shows" && fresh.length ? `<div class="ag-known"><b>Already on record since last time:</b> ${fresh.map(esc).join("; ")}. Michael sees the results you wrote, so only add what's missing.</div>` : ""}${f.k === "plan" && prevRep ? `<details class="ag-known"><summary>Your plan from the ${monthName(prevRep.month)} report</summary><div style="white-space:pre-wrap">${esc(prevRep.plan)}</div></details>` : ""}
-      <textarea id="ag-${f.k}" maxlength="5000" placeholder="${esc(f.ph || "")}" oninput="agSet('${f.k}',this.value)" onblur="agFlush().catch(()=>{})">${esc(agVal(pid, f.k) || "")}</textarea></div>`;
-  const moodUI = isMentor ? (mood ? `<div class="ag-q"><b>How things are going</b><div class="ag-ans"><span class="badge ${MOOD[mood][0]}">${MOOD[mood][1]}</span> ${esc(agVal(pid, "mood_note") || "")}</div></div>` : "")
-    : `<div class="ag-q"><label>How are things going overall?</label><span class="seg">${Object.entries(MOOD).map(([k, [c, l]]) => `<button class="sm${mood === k ? " on-" + (c === "warn" ? "warn" : c === "bad" ? "stuck" : c === "ok" ? "done" : "moving") : ""}" aria-pressed="${mood === k}" onclick="agSet('mood','${k}',true).catch(()=>{});render()">${l}</button>`).join("")}</span>
-      <input id="ag-mood_note" style="margin-top:8px" maxlength="2000" aria-label="Anything outside research affecting your work" value="${esc(agVal(pid, "mood_note") || "")}" placeholder="Anything outside research affecting your work? (optional)" oninput="agSet('mood_note',this.value)"></div>`;
-  return `<div class="card ag"><div class="card-head"><div><h3>${d ? agendaWhen(d) : "Next meeting"} ${badge}</h3>${p.one_on_one_day ? `<span class="sub">${esc([p.one_on_one_time, p.one_on_one_where].filter(Boolean).join(" · "))}</span>` : ""}</div>
-      <span class="no-print" style="display:flex;gap:8px;align-items:center"><span class="sub" id="ag-state" role="status"></span><input type="date" aria-label="Meeting date" style="width:auto" value="${d ? iso(d) : ""}" onchange="if(this.value){agSet('meets_on',this.value,true).then(render).catch(()=>{})}"><button onclick="window.print()">Print</button></span></div>
-    <div class="card-body">
-      ${topics && !isMentor ? `<div class="callout info"><b>Michael wants to cover:</b><div style="white-space:pre-wrap">${rich(topics)}</div></div>` : ""}
-      ${isMentor ? `<div class="ag-q no-print" style="margin-top:0"><label for="ag-mentor_topics">Michael's topics for this meeting (${esc(first)} sees this)</label><textarea id="ag-mentor_topics" maxlength="5000" style="min-height:54px" oninput="agSet('mentor_topics',this.value)" onblur="agFlush().catch(()=>{})">${esc(topics || "")}</textarea></div>
-        ${raise.length ? `<div class="private no-print" style="padding:9px 12px;border-radius:8px;margin-bottom:14px;font-size:13.5px"><b>Worth raising</b> <span class="hint">(only you see this)</span><ul style="margin:4px 0 0;padding-left:18px">${raise.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}` : ""}
-      ${got.length ? `<div class="got"><b>New results since you last met</b> <span class="hint">${got.length}</span>${got.map(x => `<div class="got-r"><div><b>${esc(x.t)}</b> <span class="hint">${esc(x.w)} · ${fmtD(x.d)}</span></div>${x.r ? `<div>${rich(x.r)}</div>` : `<div class="hint" style="margin:0">Checked off, no result written.</div>`}</div>`).join("")}</div>` : ""}
-      <div class="ag-cols"><div>${s1}${s2}${s3}</div><div><section class="ag-sec"><h4><span class="ag-n">4</span>${isMentor ? `From ${esc(first)}` : "Your part"}</h4>${isMentor ? "" : `<p class="hint">A few lines each is plenty. It saves as you type, and Michael can see it.</p>`}${AG_FIELDS.map(q).join("")}${moodUI}</section></div></div>
-    </div>
+  const pid = p.person_id, d = agendaDate(p), first = esc(p.name.split(" ")[0]), papers = papersMoving(pid), val1 = k => agVal(pid, k);
+  // Your view lists finished work under New results, so the to-do list only repeats it for the student.
+  const todo = openActs(pid).concat(isMentor ? [] : doneSince(pid)).sort((x, y) => (x.status === "done") - (y.status === "done") || (x.review_on || x.due_on || "9999").localeCompare(y.review_on || y.due_on || "9999") || x.created_at.localeCompare(y.created_at) || x.action_id.localeCompare(y.action_id));
+  const ready = val1("ready_at"), started = AG_FIELDS.some(f => val1(f.k)), topics = val1("mentor_topics"), mood = val1("mood");
+  const badge = ready ? `<span class="badge ok">ready</span>` : started ? `<span class="badge blue">started</span>` : `<span class="badge">not started</span>`;
+  const sec = (t, body, btn) => `<section class="ag-sec"><div class="ag-h"><h4>${t}</h4>${btn || ""}</div>${body}</section>`;
+  const cm = mine("reviews").filter(r => pDate(r.held_on) <= TODAY).sort((x, y) => y.held_on.localeCompare(x.held_on))[0], l1 = lastOne(pid);
+  const cmRow = cm && cm.notes && (!l1 || cm.held_on > l1.held_on) ? agLine("cm-" + pid, `Notes from ${cm.kind === "annual" ? "the committee meeting" : REVKIND[cm.kind].toLowerCase()}`, fmtD(cm.held_on), `<div class="ag-ans">${rich(cm.notes)}</div>`) : "";
+  const sTodo = sec("To do", todo.map(actRow).join("") + cmRow || `<p class="hint">Nothing yet. What you agree on at each meeting stays here until it's done.</p>`, isMentor ? `<button class="sm no-print" onclick="editAct()">Add</button>` : "");
+  const pRow = x => {
+    const l = stepsOf(x), w = l.filter(z => !z.from), i = l.findIndex(z => !z.done && !z.from), q = openAsks(x), lk = linksOf(x);
+    return agLine(x.paper_id, esc(x.title), `${w.filter(z => z.done).length} of ${w.length} steps${q.length ? ` · ${q.length} request${q.length > 1 ? "s" : ""}` : ""}`,
+      `${i < 0 ? "" : `<p class="ln-k">Next step</p>${stepRow(x, l[i], i)}`}${q.length ? `<p class="ln-k">Still open from ${esc([...new Set(q.map(o => o.z.from))].join("; "))}</p>${q.map(o => stepRow(x, o.z, o.i)).join("")}` : ""}<p class="ln-k">${lk.map(z => `<a href="${esc(z.url)}" target="_blank" rel="noopener">${esc(z.label || "Link")} ↗</a> · `).join("")}<a onclick="setTab('papers')">All steps and files</a></p>`);
+  };
+  const sPapers = papers.length || isGrad(p) ? sec("Papers", papers.map(pRow).join("") || `<p class="hint">None in progress. Add the next one on the <a onclick="setTab('papers')">Papers tab</a>.</p>`) : "";
+  const dates = agendaDates(p).map(x => ({ d: x.d, h: esc(x.t) })).concat(agendaOpps(p).filter(o => !openActs(pid).some(a => a.due_on === o.due_on)).map(o => ({ d: pDate(o.due_on), h: `${esc(o.title)}${oppLink(o, "details")} <span class="hint">optional</span>` }))).sort((x, y) => x.d - y.d);
+  const dRow = x => `<div class="ln-d"><span>${x.h}</span><span class="ln-r ${daysTo(x.d) < 0 ? "ln-late" : ""}">${fmtD(x.d)}</span></div>`;
+  const sDates = dates.length ? sec("Coming up", dates.slice(0, 4).map(dRow).join("") + (dates.length > 4 ? agLine("dates-" + pid, `${dates.length - 4} more`, "", dates.slice(4).map(dRow).join("")) : "")) : "";
+  const prevRep = mine("reports").filter(r => r.plan && r.submitted_at).sort((x, y) => y.month.localeCompare(x.month))[0];
+  let main;
+  if (isMentor) {
+    const raise = worthRaising(p), got = newResults(p).filter(x => x.r), ans = AG_FIELDS.filter(f => val1(f.k));
+    const them = t => t.replace(/\bI'm\b/, "they're").replace(/\bI'll\b/, "they'll").replace(/\bI\b/, "they");
+    main = sec("Your topics", `<textarea id="ag-mentor_topics" class="ag-t no-print" maxlength="5000" aria-label="Your topics" placeholder="What you want to talk about. ${first} sees this" oninput="agSet('mentor_topics',this.value)" onblur="agFlush().catch(()=>{})">${esc(topics || "")}</textarea>`)
+      + sec(`${first}'s topics`, (mood ? `<p class="ag-m"><span class="badge ${MOOD[mood][0]}">${MOOD[mood][1]}</span> ${esc(val1("mood_note") || "")}</p>` : "") + ans.map(f => `<div class="ag-q"><b>${them(f.l)}</b><div class="ag-ans">${rich(val1(f.k))}</div></div>`).join("") || `<p class="hint">${first} hasn't filled this in yet.</p>`)
+      + (got.length ? sec("New results", got.map(x => `<div class="got-r"><b>${esc(x.t)}</b> <span class="hint">${esc(x.w)}</span><div>${rich(x.r)}</div></div>`).join("")) : "")
+      + sTodo + sPapers + sDates
+      + (raise.length ? `<div class="no-print">${agLine("raise-" + pid, "Worth raising", `${raise.length}, only you see this`, `<ul>${raise.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`)}</div>` : "");
+  } else {
+    const q = f => `<div class="ag-q"><label for="ag-${f.k}">${f.l}${f.req ? "" : ` <span class="hint">optional</span>`}</label><textarea id="ag-${f.k}" class="ag-t" maxlength="5000" placeholder="${esc(f.ph)}" oninput="agSet('${f.k}',this.value)" onblur="agFlush().catch(()=>{})">${esc(val1(f.k) || "")}</textarea>${f.k === "plan" && prevRep ? `<details class="ag-asks"><summary>Your plan from the ${monthName(prevRep.month)} report</summary><div class="ag-ans">${esc(prevRep.plan)}</div></details>` : ""}</div>`;
+    main = (topics ? sec("Michael's topics", `<div class="ag-ans">${rich(topics)}</div>`) : "") + sTodo + sPapers + sDates
+      + sec("Your topics", AG_FIELDS.map(q).join("") + `<div class="ag-q"><label>How are things going?</label><span class="seg">${Object.entries(MOOD).map(([k, [c, l]]) => `<button class="sm${mood === k ? " on-" + (c === "warn" ? "warn" : c === "bad" ? "stuck" : c === "ok" ? "done" : "moving") : ""}" aria-pressed="${mood === k}" onclick="agSet('mood','${k}',true).catch(()=>{});render()">${l}</button>`).join("")}</span>${mood ? `<input id="ag-mood_note" style="margin-top:8px" maxlength="2000" aria-label="Anything to add" value="${esc(val1("mood_note") || "")}" placeholder="Anything to add? (optional)" oninput="agSet('mood_note',this.value)">` : ""}</div>`);
+  }
+  return `<div class="card ag"><div class="card-head"><div><h3>${d ? agendaWhen(d) : "Next meeting"} ${badge}</h3></div>
+      <span class="no-print" style="display:flex;gap:8px;align-items:center"><span class="sub" id="ag-state" role="status"></span><button class="sm" onclick="this.hidden=true;this.nextElementSibling.hidden=false">Change date</button><input hidden type="date" aria-label="Meeting date" style="width:auto" value="${d ? iso(d) : ""}" onchange="if(this.value){agSet('meets_on',this.value,true).then(render).catch(()=>{})}"><button class="sm" onclick="window.print()">Print</button></span></div>
+    <div class="card-body ag-body">${main}</div>
     <div class="ag-foot no-print">${isMentor ? `<button class="primary" onclick="logOne()">Log this meeting</button>` : ready ? `<span class="hint">Marked ready. You can still change it until you meet.</span><button onclick="agSet('ready_at',null,true).then(render).catch(()=>{})">Not ready after all</button>` : `<button class="primary" onclick="agReady()">Ready for Michael</button>`}</div></div>`;
 }
 async function agReady() {
@@ -2183,8 +2178,8 @@ function pastAgenda(o) {
 }
 function renderOnes(p) {
   const list = onesOf(p.person_id);
-  const tools = isMentor ? `<button onclick="editOneSched()">Set regular time</button><button onclick="logOne()">Log a one-on-one</button>` : "";
-  const sub = (isMentor ? `Your notes and the flag are only for you. ${esc(p.name)} sees the agenda and what you agreed on.` : "Your next agenda and what you agreed on at each meeting.") + (p.one_on_one_day ? ` ${esc(oneSched(p))}.` : "");
+  const tools = isMentor ? `<button onclick="editOneSched()">Set regular time</button>${isDone(p) ? `<button onclick="logOne()">Log a one-on-one</button>` : ""}` : "";
+  const sub = p.one_on_one_day ? `${esc(oneSched(p))}.` : "";
   const entry = o => { const n = D.onenotes.find(x => x.meeting_id === o.meeting_id) || {};
     return `<div class="update${isMentor ? " click" : ""}"${isMentor ? ` style="cursor:pointer" onclick="editOne('${o.meeting_id}')"` : ""}><h4>${fmtD(o.held_on)}${isMentor && n.flag ? ` <span class="badge ${FLAG[n.flag][0]}">${FLAG[n.flag][1]}</span>` : ""}</h4>
       ${o.next_steps ? `<div class="sec"><b>Next steps:</b><div style="white-space:pre-wrap">${esc(o.next_steps)}</div></div>` : `<div class="hint" style="margin:0">No next steps written.</div>`}
