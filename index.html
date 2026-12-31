@@ -436,8 +436,8 @@ setInterval(() => refreshIfStale(5 * 60e3), 60e3);
 const TABLES = { people: ["pm_people", "person_id"], ms: ["pm_milestones", "milestone_id"], courses: ["pm_courses", "course_id"], papers: ["pm_papers", "paper_id"],
   items: ["pm_items", "item_id"], updates: ["pm_updates", "update_id"], reviews: ["pm_reviews", "review_id"], support: ["pm_support", "support_id"],
   letters: ["pm_letters", "letter_id"], notes: ["pm_private_notes", "note_id"], memberships: ["pm_memberships", "membership_id"], todos: ["pm_todos", "todo_id"], committees: ["pm_committees", "committee_id"], cmeetings: ["pm_committee_meetings", "meeting_id"], requests: ["pm_requests", "request_id"], ones: ["pm_one_on_ones", "meeting_id"], onenotes: ["pm_one_on_one_notes", "meeting_id"], reports: ["pm_reports", "report_id"], reminders: ["pm_reminders", "reminder_id"], agendas: ["pm_agendas", "agenda_id"], actions: ["pm_actions", "action_id"] };
-// Reminder emails stay hidden until the pm_reminders table and the pm-remind function are in place.
-const REMINDERS_ON = false;
+// Set to false to hide the Remind buttons (they use the pm_reminders table and the pm-remind function).
+const REMINDERS_ON = true;
 async function loadOne(k) { const { data, error } = await sb.from(TABLES[k][0]).select("*"); if (error) { toast("Could not load " + TABLES[k][0] + ": " + error.message, true); return; } D[k] = data || []; }
 async function loadAll() {
   const ks = Object.keys(TABLES).filter(k => !["notes", "todos", "committees", "cmeetings", "onenotes", "reminders"].includes(k) || isMentor).filter(k => k !== "reminders" || REMINDERS_ON);
