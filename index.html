@@ -165,6 +165,10 @@
   .ps-done { color: var(--muted); text-decoration: line-through; } .ps-bar { display: flex; align-items: center; gap: 10px; margin: 6px 0; } .ps-bar .bar { flex: 1; max-width: 260px; } .ps-bar .hint { margin: 0; }
   .ps-list { columns: 2 300px; column-gap: 36px; } .ps-list .ps { break-inside: avoid; }
   .es-row { display: grid; grid-template-columns: minmax(0, 1fr) 145px 32px 32px; gap: 6px; margin-bottom: 6px; }
+  .ps span:nth-child(2) { min-width: 0; } .pc-info { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px 36px; font-size: 13.5px; } .pc-h { display: flex; align-items: center; gap: 10px; color: var(--evergreen); font-size: 14px; } .pc-h .hint { margin: 0; }
+  .pc-au { margin: 6px 0; padding-left: 20px; } .pc-au li { padding: 2px 0; overflow-wrap: anywhere; } .ag-asks { font-size: 13.5px; margin: 6px 0; } .ag-asks summary { cursor: pointer; color: var(--teal); }
+  .au-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto 32px 32px; gap: 6px; margin-bottom: 6px; align-items: center; } .au-c { margin: 0; display: inline-flex; gap: 5px; align-items: center; } .lk-row { display: grid; grid-template-columns: 180px minmax(0, 1fr) 32px; gap: 6px; margin-bottom: 6px; }
+  @media (max-width: 640px) { .au-row { grid-template-columns: 1fr 32px 32px; } .au-row .au-n, .au-row .au-e { grid-column: 1 / -1; } .lk-row { grid-template-columns: 1fr 32px; } .lk-row .lk-l { grid-column: 1 / -1; } }
   .rm-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
   .rm-row { display: flex; gap: 9px; align-items: flex-start; padding: 5px 0; margin: 0; font-size: 13.5px; font-weight: 400; color: var(--ink); cursor: pointer; }
   .rm-row input { margin-top: 4px; }
@@ -1017,24 +1021,69 @@ function editRec(k, id, defaults = {}) {
 const PSTAT = { idea: ["", "Idea"], in_prep: ["", "In prep"], submitted: ["blue", "Submitted"], in_review: ["blue", "In review"], revision: ["warn", "Revising"], accepted: ["ok", "Accepted"], published: ["ok", "Published"], preprint: ["blue", "Preprint"] };
 const ROLE = { first: "First author", co_first: "Co-first", coauthor: "Coauthor", senior: "Senior", corresponding: "Corresponding" };
 // Each paper being worked on has a list of steps to check off. Until someone changes them, it shows the usual ones.
-const PAPER_STEPS = ["Question and outline agreed", "Data collected", "Analyses done", "Figures drafted", "Methods and results drafted", "Full draft to Michael", "Coauthor comments in", "Submitted"];
+const PAPER_STEPS = ["Question and outline agreed", "Authors and order agreed", "Data collected", "Analyses done", "Figures drafted", "Methods and results drafted", "Introduction drafted", "Discussion drafted", "Full draft to Michael", "Coauthor comments in", "Submitted"];
 const WORKING = ["idea", "in_prep", "submitted", "in_review", "revision"];
 const stepsOf = x => Array.isArray(x.steps) ? x.steps : PAPER_STEPS.map(t => ({ t, due: null, done: null }));
-const nextStep = x => stepsOf(x).find(z => !z.done);
-async function saveSteps(id, steps) { const { data } = await ok(sb.from("pm_papers").update({ steps }).eq("paper_id", id).select()); D.papers = D.papers.map(x => x.paper_id === id ? data[0] || x : x); render(); }
+// A step with "from" is a request someone made (say, the committee), kept apart from the writing steps.
+const asks = x => stepsOf(x).map((z, i) => ({ z, i })).filter(o => o.z.from);
+const openAsks = x => asks(x).filter(o => !o.z.done);
+const authorsOf = x => Array.isArray(x.author_list) ? x.author_list : [];
+const linksOf = x => (Array.isArray(x.links) ? x.links : []).filter(l => /^https?:\/\//i.test(l.url || ""));
+async function savePaper(id, v) { const { data } = await ok(sb.from("pm_papers").update(v).eq("paper_id", id).select()); D.papers = D.papers.map(x => x.paper_id === id ? data[0] || x : x); render(); }
+const saveSteps = (id, steps) => savePaper(id, { steps });
 function tickStep(id, i) { const l = stepsOf(D.papers.find(x => x.paper_id === id)).map(z => ({ ...z })); l[i].done = l[i].done ? null : iso(TODAY); return saveSteps(id, l); }
 const stepDue = z => z.done ? `<span class="badge ok">${fmtD(z.done)}</span>` : z.due ? `<span class="badge ${daysTo(z.due) < 0 ? "bad" : daysTo(z.due) <= 14 ? "warn" : ""}">${fmtD(z.due)}${daysTo(z.due) < 0 ? " · late" : ""}</span>` : "";
 const stepRow = (x, z, i) => `<label class="ps"><input type="checkbox" ${z.done ? "checked" : ""} onchange="tickStep('${x.paper_id}',${i})"><span class="${z.done ? "ps-done" : ""}">${esc(z.t)}</span>${stepDue(z)}</label>`;
-const paperBar = x => { const l = stepsOf(x), n = l.filter(z => z.done).length; return `<div class="ps-bar"><div class="bar"><div style="width:${l.length ? 100 * n / l.length : 0}%"></div></div><span class="hint">${n} of ${l.length}</span></div>`; };
+const paperBar = x => { const l = stepsOf(x).filter(z => !z.from), n = l.filter(z => z.done).length; return `<div class="ps-bar"><div class="bar"><div style="width:${l.length ? 100 * n / l.length : 0}%"></div></div><span class="hint">${n} of ${l.length}</span></div>`; };
 function paperCard(x) {
-  return `<div class="card"><div class="card-head"><div><h3>${esc(x.title)}${missingBadge(paperMissing(x))} <span class="badge ${PSTAT[x.status][0]}">${PSTAT[x.status][1]}</span></h3><span class="sub">${esc([ROLE[x.role], x.journal && "aiming for " + x.journal, x.authors].filter(Boolean).join(" · "))}</span></div><span class="no-print" style="display:flex;gap:6px"><button class="sm" onclick="editSteps('${x.paper_id}')">Steps and dates</button><button class="sm" onclick="editRec('papers','${x.paper_id}')">Edit paper</button></span></div>
-    <div class="card-body">${paperBar(x)}<div class="ps-list">${stepsOf(x).map((z, i) => stepRow(x, z, i)).join("")}</div>${x.notes ? `<p class="hint" style="white-space:pre-wrap">${esc(x.notes)}</p>` : ""}</div></div>`;
+  const au = authorsOf(x), mails = au.map(a => a.email).filter(Boolean), groups = [...new Set(asks(x).map(o => o.z.from))];
+  return `<div class="card"><div class="card-head"><div><h3>${esc(x.title)}${missingBadge(paperMissing(x))} <span class="badge ${PSTAT[x.status][0]}">${PSTAT[x.status][1]}</span></h3><span class="sub">${esc([ROLE[x.role], x.journal && "aiming for " + x.journal].filter(Boolean).join(" · "))}</span></div><span class="no-print" style="display:flex;gap:6px"><button class="sm" onclick="editRec('papers','${x.paper_id}')">Edit paper</button></span></div>
+    <div class="card-body">
+      <div class="pc-info"><div><div class="pc-h"><b>Authors</b><button class="sm no-print" onclick="editAuthors('${x.paper_id}')">${au.length ? "Edit" : "Add authors"}</button></div>
+        ${au.length ? `<ol class="pc-au">${au.map(a => `<li>${esc(a.name)}${a.corr ? ` <span class="badge">corresponding</span>` : ""} ${a.email ? `<a href="mailto:${esc(encodeURIComponent(a.email).replace("%40", "@"))}">${esc(a.email)}</a>` : `<span class="badge warn">no email</span>`}</li>`).join("")}</ol>${mails.length > 1 ? `<button class="sm no-print" onclick="copyText(authorsOf(D.papers.find(y=>y.paper_id==='${x.paper_id}')).map(a=>a.email).filter(Boolean).join(', '))">Copy all emails</button>` : ""}` : `<p class="hint">${x.authors ? esc(x.authors) + ". Add names and emails so everyone can be reached." : "Nobody listed yet. Agree on authors and their order early."}</p>`}</div>
+      <div><div class="pc-h"><b>Files</b><button class="sm no-print" onclick="editLinks('${x.paper_id}')">${linksOf(x).length ? "Edit" : "Add links"}</button></div>${linksOf(x).map(l => `<div><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label || "Link")} ↗</a></div>`).join("") || `<p class="hint">Link the Google Drive folder, draft and figures here.</p>`}</div></div>
+      <div class="pc-h" style="margin-top:16px"><b>Steps</b><button class="sm no-print" onclick="editSteps('${x.paper_id}')">Steps and dates</button></div>${paperBar(x)}<div class="ps-list">${stepsOf(x).map((z, i) => z.from ? "" : stepRow(x, z, i)).join("")}</div>
+      ${groups.map(g => { const l = asks(x).filter(o => o.z.from === g), n = l.filter(o => o.z.done).length; return `<div class="pc-h" style="margin-top:16px"><b>${esc(g)}</b><span class="hint">${n} of ${l.length} addressed</span></div>${l.map(o => stepRow(x, o.z, o.i)).join("")}`; }).join("")}
+      <button class="sm no-print" style="margin-top:12px" onclick="addAsks('${x.paper_id}')">Add feedback</button>
+      ${x.notes ? `<p class="hint" style="white-space:pre-wrap;margin-top:12px">${esc(x.notes)}</p>` : ""}</div></div>`;
+}
+// People already known here: the lab (Michael only) and authors on other papers. Picking a name fills in the email.
+function knownPeople() { const m = new Map(); D.people.forEach(p => m.set(p.name, emailOf(p) || "")); D.papers.forEach(x => authorsOf(x).forEach(a => { if (a.email || !m.has(a.name)) m.set(a.name, a.email || m.get(a.name) || ""); })); return m; }
+function editAuthors(id) {
+  const x = D.papers.find(y => y.paper_id === id), known = knownPeople();
+  const row = (a = {}) => `<div class="au-row"><input class="au-n" list="au-known" maxlength="200" aria-label="Name" placeholder="Full name" value="${esc(a.name || "")}"><input class="au-e" type="email" maxlength="200" aria-label="Email" placeholder="Email" value="${esc(a.email || "")}"><label class="au-c"><input type="checkbox" ${a.corr ? "checked" : ""}> corresponding</label><button class="sm" aria-label="Move up" onclick="const r=this.parentNode;r.previousElementSibling&&r.parentNode.insertBefore(r,r.previousElementSibling)">↑</button><button class="sm" aria-label="Remove" onclick="this.parentNode.remove()">×</button></div>`;
+  const start = authorsOf(x).length ? authorsOf(x) : [{ name: nameOf(x.person_id), email: known.get(nameOf(x.person_id)) }];
+  modal("Authors, in order", `<p class="hint" style="margin-top:0"><b>${esc(x.title)}</b></p><datalist id="au-known">${[...known.keys()].map(n => `<option value="${esc(n)}">`).join("")}</datalist><div id="au">${start.map(row).join("")}</div><button class="sm" id="au-add">Add an author</button>`, async () => {
+    const l = [...document.querySelectorAll(".au-row")].map(e => ({ name: e.querySelector(".au-n").value.trim(), email: e.querySelector(".au-e").value.trim() || null, corr: e.querySelector(".au-c input").checked })).filter(a => a.name || a.email);
+    if (l.some(a => !a.name)) return mErr("Every author needs a name."); const bad = l.find(a => a.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a.email)); if (bad) return mErr(`Check the email for ${bad.name}.`);
+    await savePaper(id, { author_list: l }); closeModal(); toast("Saved");
+  }, "Save", { wide: true });
+  document.getElementById("au").onchange = e => { if (!e.target.classList.contains("au-n")) return; const m = e.target.parentNode.querySelector(".au-e"); if (!m.value && known.get(e.target.value.trim())) m.value = known.get(e.target.value.trim()); };
+  document.getElementById("au-add").onclick = () => { document.getElementById("au").insertAdjacentHTML("beforeend", row()); document.querySelector("#au .au-row:last-child .au-n").focus(); };
+}
+function editLinks(id) {
+  const x = D.papers.find(y => y.paper_id === id), have = linksOf(x), start = have.length ? have : ["Google Drive folder", "Draft", "Figures", "Data and supplement"].map(label => ({ label }));
+  const row = (l = {}) => `<div class="lk-row"><input class="lk-l" maxlength="100" aria-label="What it is" placeholder="What it is" value="${esc(l.label || "")}"><input class="lk-u" type="url" maxlength="1000" aria-label="Link" placeholder="https://drive.google.com/…" value="${esc(l.url || "")}"><button class="sm" aria-label="Remove" onclick="this.parentNode.remove()">×</button></div>`;
+  modal("Files", `<p class="hint" style="margin-top:0"><b>${esc(x.title)}</b>. Paste the link from Google Drive's Share button. Who can open it is set in Drive, so share the folder with every author there.</p><div id="lk">${start.map(row).join("")}</div><button class="sm" id="lk-add">Add a link</button>`, async () => {
+    const l = [...document.querySelectorAll(".lk-row")].map(e => ({ label: e.querySelector(".lk-l").value.trim(), url: e.querySelector(".lk-u").value.trim() })).filter(z => z.url);
+    if (l.some(z => !/^https?:\/\//i.test(z.url))) return mErr("Links need to start with https://");
+    await savePaper(id, { links: l }); closeModal(); toast("Saved");
+  }, "Save", { wide: true });
+  document.getElementById("lk-add").onclick = () => { document.getElementById("lk").insertAdjacentHTML("beforeend", row()); document.querySelector("#lk .lk-row:last-child .lk-l").focus(); };
+}
+function addAsks(id) {
+  const x = D.papers.find(y => y.paper_id === id);
+  modal("Add feedback to work through", `<p class="hint" style="margin-top:0"><b>${esc(x.title)}</b></p><div class="field"><label for="f-from">Who it's from and when</label><input id="f-from" maxlength="100" placeholder="Committee, Dec 15, 2026"></div><div class="field"><label for="f-asks">One request per line (you can paste a bulleted list)</label><textarea id="f-asks" maxlength="15000" style="min-height:180px"></textarea></div>`, async () => {
+    const l = lines(val("f-asks")), from = val("f-from"); if (!from) return mErr("Say who it's from."); if (!l.length) return mErr("Add at least one request.");
+    if (l.some(t => t.length > 500)) return mErr("Keep each line under 500 characters.");
+    await saveSteps(id, stepsOf(x).concat(l.map(t => ({ t, from, due: null, done: null })))); closeModal(); toast(`Added ${l.length}`);
+  }, "Add", { wide: true });
 }
 function editSteps(id) {
   const x = D.papers.find(y => y.paper_id === id);
-  const row = (z = {}) => `<div class="es-row" data-done="${z.done || ""}"><input class="es-t" maxlength="200" aria-label="Step" value="${esc(z.t || "")}" placeholder="Step"><input class="es-d" type="date" aria-label="Due" value="${z.due || ""}"><button class="sm" aria-label="Move up" onclick="const r=this.parentNode;r.previousElementSibling&&r.parentNode.insertBefore(r,r.previousElementSibling)">↑</button><button class="sm" aria-label="Remove" onclick="this.parentNode.remove()">×</button></div>`;
-  modal("Steps and dates", `<p class="hint" style="margin-top:0"><b>${esc(x.title)}</b>. Change these to fit the paper. Dates are optional.</p><div id="es">${stepsOf(x).map(row).join("")}</div><button class="sm" id="es-add">Add a step</button>`, async () => {
-    const l = [...document.querySelectorAll(".es-row")].map(e => ({ t: e.querySelector(".es-t").value.trim(), due: e.querySelector(".es-d").value || null, done: e.dataset.done || null })).filter(z => z.t);
+  const row = (z = {}) => `<div class="es-row" data-done="${z.done || ""}" data-from="${esc(z.from || "")}"><input class="es-t" maxlength="500" aria-label="Step" value="${esc(z.t || "")}" placeholder="Step"><input class="es-d" type="date" aria-label="Due" value="${z.due || ""}"><button class="sm" aria-label="Move up" onclick="const r=this.parentNode;r.previousElementSibling&&r.parentNode.insertBefore(r,r.previousElementSibling)">↑</button><button class="sm" aria-label="Remove" onclick="this.parentNode.remove()">×</button></div>`;
+  modal("Steps and dates", `<p class="hint" style="margin-top:0"><b>${esc(x.title)}</b>. Change these to fit the paper. Dates are optional.</p><div id="es">${stepsOf(x).map(z => row(z)).join("")}</div><button class="sm" id="es-add">Add a step</button>`, async () => {
+    const l = [...document.querySelectorAll(".es-row")].map(e => ({ t: e.querySelector(".es-t").value.trim(), due: e.querySelector(".es-d").value || null, done: e.dataset.done || null, ...(e.dataset.from ? { from: e.dataset.from } : {}) })).filter(z => z.t);
     if (!l.length) return mErr("Keep at least one step.");
     await saveSteps(id, l); closeModal(); toast("Saved");
   }, "Save", { wide: true });
@@ -1365,7 +1414,7 @@ function renderOpps(p) {
   const mineOpps = D.opps.filter(o => eligible(p, o));
   const open = sortOpps(mineOpps.filter(oppOpen)), closed = sortOpps(mineOpps.filter(o => !oppOpen(o))).reverse().slice(0, 6);
   const gsl = isGrad(p) ? sortOpps(D.opps.filter(o => o.kind === "grad_school" && gsFits(p, o))) : [];
-  return head(p, "Opportunities", `Grants, fellowships, travel awards and conferences open to ${({ phd: "Ph.D. students", ms: "master's students", undergrad: "undergraduates", postdoc: "postdocs" })[audOf(p)] || "lab members"}. Michael keeps this list up to date. Click "I'm applying" to add one to your list; it also shows up on your CV once awarded.`, "") +
+  return head(p, "Opportunities", `Grants, fellowships, travel awards and conferences open to ${({ phd: "Ph.D. students", ms: "master's students", undergrad: "undergraduates", postdoc: "postdocs" })[audOf(p)] || "lab members"}. Michael keeps this list up to date. He needs your draft a week before the deadline. Click "I'm applying" to add one to your list; it also shows up on your CV once awarded.`, "") +
     (open.map(o => oppCard(o, p)).join("") || `<div class="card"><div class="empty">Nothing open right now. Check back; Michael adds new ones as they come up.</div></div>`) +
     (gsl.length ? `<div class="card"><div class="card-head"><h3>Graduate School dates for your graduation semester</h3></div><div class="table-wrap"><table><tbody>${gsl.map(o => `<tr><td>${esc(o.title)}${oppLink(o, "details")}${o.notes ? `<div class="hint" style="margin:0">${esc(o.notes)}</div>` : ""}</td><td class="num">${fmtD(o.due_on)}</td></tr>`).join("")}</tbody></table></div></div>` : "") +
     (closed.length ? `<div class="card"><div class="card-head"><h3>Recently closed</h3><span class="sub">Most come around again next year</span></div><div class="table-wrap"><table><tbody>${closed.map(o => `<tr><td>${esc(o.title)}${oppLink(o, "details")}<div class="hint" style="margin:0">${esc(o.sponsor || "")}</div></td><td class="num">${fmtD(o.due_on)}</td></tr>`).join("")}</tbody></table></div></div>` : "");
@@ -1399,9 +1448,11 @@ function remindedLine(o, block) {
 }
 function remindText(o) {
   const n = o.due_on ? daysTo(o.due_on) : null, when = n == null ? "" : ` on ${pDate(o.due_on).toLocaleDateString("en-US", { month: "long", day: "numeric" })}`;
+  const rv = n == null ? null : pDate(reviewBy(o.due_on)), md = d => d.toLocaleDateString("en-US", { month: "long", day: "numeric" });
+  const draft = !rv ? "send me a draft with time for me to read it" : rv >= TODAY ? `get your draft to me by ${md(rv)}, a week before it's due` : "get your draft to me as soon as you can, since it's less than a week away";
   return o.kind === "grad_school" ? `This is a reminder that this Graduate School date is coming up${when}. Please make sure it's taken care of in time.`
-    : o.kind === "conference" ? `This is coming up${n == null ? "" : ", and the deadline is" + when}. If you'd like to go, start on your abstract now and send me a draft with time for me to read it.`
-    : `This is coming up${n == null ? "" : " and is due" + when}. I think you should look at it. If you plan to apply, start working on it now and send me a draft with time for me to read it.`;
+    : o.kind === "conference" ? `This is coming up${n == null ? "" : ", and the deadline is" + when}. If you'd like to go, start on your abstract now and ${draft}.`
+    : `This is coming up${n == null ? "" : " and is due" + when}. I think you should look at it. If you plan to apply, start working on it now and ${draft}.`;
 }
 function remindOpp(id) {
   const o = D.opps.find(x => x.opp_id === id); if (!o) return;
@@ -1942,7 +1993,15 @@ function agFlush() {
 window.addEventListener("beforeunload", e => { if (Object.keys(agPend).length) { agFlush().catch(() => {}); e.preventDefault(); } });
 
 async function setAct(id, v) { const r = await ok(sb.from("pm_actions").update(v).eq("action_id", id).select()); D.actions = D.actions.map(a => a.action_id === id ? r.data[0] || a : a); if (!("note" in v)) render(); }
+// Lab rule: anything going out reaches Michael a week before its deadline. review_on holds that date, and he can change it per item.
+const REVIEW_DAYS = 7;
+const reviewBy = due => due ? iso(addDays(pDate(due), -REVIEW_DAYS)) : null;
+const awaiting = a => a.review_on && !a.sent_on && a.status !== "done";
 function actDue(a) {
+  if (a.review_on && a.status !== "done") {
+    const d = daysTo(a.review_on);
+    return `${a.sent_on ? `<span class="badge ok">sent to Michael ${fmtD(a.sent_on)}</span>` : `<span class="badge ${d < 0 ? "bad" : d <= 7 ? "warn" : ""}">to Michael by ${fmtD(a.review_on)}${d < 0 ? " · late" : ""}</span>`}<div class="hint" style="margin:0">due ${fmtD(a.due_on)}${a.first_due && a.first_due !== a.due_on ? `, was ${fmtD(a.first_due)}` : ""}</div>`;
+  }
   if (!a.due_on) return `<span class="hint">no date</span>`;
   const d = daysTo(a.due_on), moved = a.first_due && a.first_due !== a.due_on ? `<div class="hint" style="margin:0">was ${fmtD(a.first_due)}</div>` : "";
   return `<span class="badge ${a.status === "done" ? "ok" : d < 0 ? "bad" : d <= 7 ? "warn" : ""}">${fmtD(a.due_on)}${a.status !== "done" && d < 0 ? " · late" : ""}</span>${moved}`;
@@ -1951,7 +2010,7 @@ function actRow(a) {
   const yours = isMentor ? a.owner === "michael" : a.owner === "them";
   const btn = (s, l) => `<button class="sm${a.status === s ? " on-" + s : ""}" aria-pressed="${a.status === s}" onclick="setAct('${a.action_id}',{status:'${a.status === s ? "open" : s}'})">${l}</button>`;
   return `<div class="act"><div class="act-main"><div><b>${esc(a.title)}</b>${a.owner === "michael" ? ` <span class="badge">${isMentor ? "yours" : "Michael"}</span>` : ""}</div><div>${actDue(a)}</div></div>
-    <div class="act-tools no-print">${yours ? `<span class="seg">${btn("done", "Done")}${btn("moving", "On track")}${btn("stuck", "Stuck")}</span><input value="${esc(a.note || "")}" maxlength="2000" aria-label="Note on ${esc(a.title)}" placeholder="${a.status === "stuck" ? "What's in the way?" : "Short note (optional)"}" onchange="setAct('${a.action_id}',{note:this.value.trim()||null})">`
+    <div class="act-tools no-print">${yours ? `<span class="seg">${btn("done", "Done")}${btn("moving", "On track")}${btn("stuck", "Stuck")}</span>${a.review_on && a.owner === "them" && a.status !== "done" ? `<button class="sm" onclick="setAct('${a.action_id}',{sent_on:${a.sent_on ? "null" : "iso(TODAY)"}})">${a.sent_on ? "Not sent yet" : "Sent to Michael"}</button>` : ""}<input value="${esc(a.note || "")}" maxlength="2000" aria-label="Note on ${esc(a.title)}" placeholder="${a.status === "stuck" ? "What's in the way?" : "Short note (optional)"}" onchange="setAct('${a.action_id}',{note:this.value.trim()||null})">`
       : `<span class="badge ${ACT[a.status][0]}">${ACT[a.status][1]}</span>${a.note ? `<span class="act-note">${esc(a.note)}</span>` : ""}`}${isMentor ? `<button class="sm" onclick="editAct('${a.action_id}')">Edit</button>` : ""}</div></div>`;
 }
 function editAct(id, preset) {
@@ -1959,12 +2018,16 @@ function editAct(id, preset) {
   const sel = (i, o, v) => `<select id="${i}">${o.map(([k, l]) => `<option value="${k}" ${v === k ? "selected" : ""}>${l}</option>`).join("")}</select>`;
   modal(id ? "Edit item" : "Add an item", `<div class="grid"><div class="full"><label for="f-t">What</label><input id="f-t" maxlength="500" value="${esc(a.title || "")}" placeholder="First full draft of the paper"></div>
     <div><label>Kind</label>${sel("f-k", [["product", "Product (something that comes out)"], ["action", "Action item"]], a.kind)}</div><div><label>Who</label>${sel("f-o", [["them", esc(P().name)], ["michael", "Michael"]], a.owner)}</div>
-    <div><label for="f-d">Due</label><input id="f-d" type="date" value="${a.due_on || ""}"></div>${id ? `<div><label>Status</label>${sel("f-s", Object.entries(ACT).map(([k, x]) => [k, cap(x[1])]), a.status)}</div>` : ""}</div>
-    <p class="hint">${esc(P().name)} sees this on every agenda until it's done or dropped. If you move the date, the original stays next to it.</p>`, async () => {
-    const v = { title: val("f-t"), kind: val("f-k"), owner: val("f-o"), due_on: val("f-d") }; if (!v.title) return mErr("Say what it is.");
+    <div><label for="f-d">Due</label><input id="f-d" type="date" value="${a.due_on || ""}"></div><div><label for="f-r">To Michael by (blank if not needed)</label><input id="f-r" type="date" value="${a.review_on || ""}"></div>${id ? `<div><label>Status</label>${sel("f-s", Object.entries(ACT).map(([k, x]) => [k, cap(x[1])]), a.status)}</div>` : ""}</div>
+    <p class="hint">${esc(P().name)} sees this on every agenda until it's done or dropped. If you move the date, the original stays next to it. For products, "To Michael by" starts at a week before the due date.</p>`, async () => {
+    const v = { title: val("f-t"), kind: val("f-k"), owner: val("f-o"), due_on: val("f-d"), review_on: val("f-r") }; if (!v.title) return mErr("Say what it is.");
+    if (v.review_on && (!v.due_on || v.review_on > v.due_on)) return mErr("The date it reaches Michael has to be on or before the due date.");
     if (id) await ok(sb.from("pm_actions").update({ ...v, status: val("f-s") }).eq("action_id", id)); else await ok(sb.from("pm_actions").insert({ ...v, person_id: personId }));
     await loadOne("actions"); closeModal(); render(); toast("Saved");
   });
+  let own = !!id && a.review_on !== reviewBy(a.due_on);   // a date set by hand stays put
+  document.getElementById("f-r").oninput = () => { own = true; };
+  document.getElementById("f-d").onchange = document.getElementById("f-k").onchange = document.getElementById("f-o").onchange = () => { if (!own) document.getElementById("f-r").value = val("f-k") === "product" && val("f-o") === "them" ? reviewBy(val("f-d")) || "" : ""; };
 }
 // What the site already knows is coming up for this person.
 function agendaDates(p) {
@@ -1982,6 +2045,7 @@ function worthRaising(p) {
   const out = [], acts = openActs(p.person_id), fd = agVal(p.person_id, "mood");
   if (fd === "struggling" || fd === "stretched") out.push(`They said they're ${fd === "struggling" ? "struggling" : "stretched thin"}. Start there.`);
   acts.filter(a => a.owner === "them" && a.due_on && daysTo(a.due_on) < 0).forEach(a => out.push(`Past due: ${a.title} (${fmtD(a.due_on)})`));
+  acts.filter(a => awaiting(a) && daysTo(a.review_on) < 0 && daysTo(a.due_on) >= 0).forEach(a => out.push(`You should have this by now: ${a.title} (to you by ${fmtD(a.review_on)}, due ${fmtD(a.due_on)})`));
   acts.filter(a => a.first_due && a.due_on > a.first_due).forEach(a => out.push(`The date has moved: ${a.title}, first due ${fmtD(a.first_due)}`));
   if (!isDone(p)) { const over = steps(p).filter(s => s.state === "overdue" && !s.optional); if (over.length) out.push(`Overdue milestone${over.length > 1 ? "s" : ""}: ${over.slice(0, 3).map(s => s.title).join("; ")}${over.length > 3 ? `; and ${over.length - 3} more` : ""}`); }
   if ((isGrad(p) || p.position === "postdoc") && !papersMoving(p.person_id).length && !acts.some(a => a.kind === "product")) out.push("No papers in progress or products listed. What's the next thing coming out, and when?");
@@ -2016,9 +2080,9 @@ function renderAgenda(p) {
   const raise = isMentor ? worthRaising(p) : [];
   const l1 = lastOne(pid), cm = mine("reviews").filter(r => pDate(r.held_on) <= TODAY).sort((x, y) => y.held_on.localeCompare(x.held_on))[0];
   const since = cm && (!l1 || cm.held_on > l1.held_on) ? `Last meeting: ${cm.kind === "annual" ? "committee meeting" : REVKIND[cm.kind].toLowerCase()}, ${fmtD(cm.held_on)}.` : l1 ? `Last one-on-one: ${fmtD(l1.held_on)}.` : "";
-  const s1 = sec(1, "What you agreed on", [since, !isMentor && todo.length && "Tap where each one stands."].filter(Boolean).join(" "), (todo.map(actRow).join("") || `<p class="hint ag-none">Nothing on the list yet. What you agree on at each meeting stays here until it's done.</p>`) + (isMentor ? `<button class="sm no-print" style="margin-top:8px" onclick="editAct(null,{kind:'action'})">Add an action item</button>` : ""));
-  const pRow = x => { const l = stepsOf(x), i = l.findIndex(z => !z.done); return `<div class="act"><div class="act-main"><div><a onclick="setTab('papers')" style="font-weight:700;color:var(--ink)">${esc(x.title)}</a> <span class="badge">paper</span> <span class="badge blue">${AG_PSTAT[x.status]}</span></div></div>${paperBar(x)}${i < 0 ? "" : `<div class="hint" style="margin:2px 0 0">Next step</div>${stepRow(x, l[i], i)}`}</div>`; };
-  const s2 = sec(2, "What's coming out", "", papers.map(pRow).join("") + prods.map(actRow).join("") + (prods.length || papers.length ? "" : `<p class="hint ag-none">Nothing listed yet.${isMentor ? "" : ` Add the paper you're working toward on the Papers tab.`}</p>`) + (isMentor ? `<button class="sm no-print" style="margin-top:8px" onclick="editAct()">Add a product</button>` : ""));
+  const s1 = sec(1, "What you agreed on", [since, !isMentor && todo.length && "Tap where each one stands."].filter(Boolean).join(" "), (cm && since.startsWith("Last meeting") && cm.notes ? `<details class="ag-asks"><summary>Notes from that meeting</summary><div class="ag-ans">${rich(cm.notes)}</div></details>` : "") + (todo.map(actRow).join("") || `<p class="hint ag-none">Nothing on the list yet. What you agree on at each meeting stays here until it's done.</p>`) + (isMentor ? `<button class="sm no-print" style="margin-top:8px" onclick="editAct(null,{kind:'action'})">Add an action item</button>` : ""));
+  const pRow = x => { const l = stepsOf(x), i = l.findIndex(z => !z.done && !z.from), q = openAsks(x), lk = linksOf(x); return `<div class="act"><div class="act-main"><div><a onclick="setTab('papers')" style="font-weight:700;color:var(--ink)">${esc(x.title)}</a> <span class="badge">paper</span> <span class="badge blue">${AG_PSTAT[x.status]}</span></div></div>${paperBar(x)}${i < 0 ? "" : `<div class="hint" style="margin:2px 0 0">Next step</div>${stepRow(x, l[i], i)}`}${q.length ? `<details class="ag-asks"><summary>${q.length} open from ${esc([...new Set(q.map(o => o.z.from))].join("; "))}</summary>${q.map(o => stepRow(x, o.z, o.i)).join("")}</details>` : ""}${lk.length ? `<div class="hint">${lk.map(z => `<a href="${esc(z.url)}" target="_blank" rel="noopener">${esc(z.label || "Link")} ↗</a>`).join(" · ")}</div>` : ""}</div>`; };
+  const s2 = sec(2, "What's coming out", "", prods.filter(x => x.due_on).map(actRow).join("") + papers.map(pRow).join("") + prods.filter(x => !x.due_on).map(actRow).join("") + (prods.length || papers.length ? "" : `<p class="hint ag-none">Nothing listed yet.${isMentor ? "" : ` Add the paper you're working toward on the Papers tab.`}</p>`) + (isMentor ? `<button class="sm no-print" style="margin-top:8px" onclick="editAct()">Add a product</button>` : ""));
   const s3 = sec(3, "Dates ahead", "", (dates.map(x => `<div class="ag-date"><span class="badge ${daysTo(x.d) < 0 ? "bad" : daysTo(x.d) <= 14 ? "warn" : ""}">${fmtD(x.d)}</span><span>${esc(x.t)}${x.n ? `<span class="hint"> · ${esc(x.n)}</span>` : ""}</span></div>`).join("") || `<p class="hint ag-none">Nothing in the next 75 days.</p>`) + (opps.length ? `<p class="hint" style="margin:8px 0 2px">Open to ${isMentor ? first : "you"}, due soon</p>${opps.map(o => `<div class="ag-date"><span class="badge ${daysTo(o.due_on) <= 14 ? "warn" : ""}">${fmtD(o.due_on)}</span><span>${esc(o.title)}${oppLink(o, "details")}</span></div>`).join("")}` : ""));
   const q = f => isMentor ? `<div class="ag-q"><b>${f.l.replace(/\bI'm\b/, "they're").replace(/\bI'll\b/, "they'll").replace(/\bI\b/, "they")}</b><div class="ag-ans">${agVal(pid, f.k) ? rich(agVal(pid, f.k)) : `<span class="hint">Nothing yet.</span>`}</div></div>`
     : `<div class="ag-q"><label for="ag-${f.k}">${f.l}${f.req ? "" : ` <span class="hint">(if anything)</span>`}</label><p class="hint">${f.h}</p>
