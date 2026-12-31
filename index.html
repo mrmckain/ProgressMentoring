@@ -47,10 +47,12 @@
   .brand .name { font-weight: 650; font-size: 17px; }
   .whoami { font-size: 13px; color: #cfe0cf; display: flex; gap: 12px; align-items: center; }
   .whoami button { background: transparent; color: #d7e7dc; border-color: #ffffff44; padding: 4px 10px; font-size: 12.5px; }
-  nav.tabs { background: var(--black-forest); padding: 0 14px; display: flex; gap: 2px; position: sticky; top: 58px; z-index: 19; overflow-x: auto; }
+  nav.tabs { background: var(--black-forest); padding: 0 14px; display: flex; gap: 2px; overflow-x: auto; } .tabwrap { position: sticky; top: 58px; z-index: 19; }
   nav.tabs button { background: transparent; border: none; color: #c7d3bb; padding: 12px 14px; font-size: 14px; border-radius: 0; border-bottom: 2px solid transparent; white-space: nowrap; }
   nav.tabs button:hover { color: #fff; background: rgba(255,255,255,.05); }
   nav.tabs button.active { color: #fff; border-bottom-color: var(--teal-bright); font-weight: 500; }
+  nav.tabs.sub { background: #fff; border-bottom: 1px solid var(--line); } nav.tabs.sub:empty { display: none; } nav.tabs.sub button { color: var(--muted); padding: 10px 14px; } nav.tabs.sub button:hover { color: var(--ink); background: #f3f6f0; } nav.tabs.sub button.active { color: var(--evergreen); border-bottom-color: var(--teal); font-weight: 600; }
+  nav.tabs .who { color: #fff; font-weight: 600; font-size: 14px; padding: 12px 10px 12px 6px; white-space: nowrap; }
   nav.tabs .sep { width: 1px; background: #ffffff22; margin: 10px 6px; }
   main { max-width: 1150px; margin: 0 auto; padding: 24px 20px 70px; }
   .page-head { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 16px; gap: 12px; flex-wrap: wrap; }
@@ -234,7 +236,7 @@
     <div class="brand"><div class="eyebrow">McKain Research Group</div><div class="name">Progress &amp; Mentoring</div></div>
     <div class="whoami"><span class="nm" id="who-name"></span><a href="https://mckainlab.org/LabTools/" style="color:#9fe6cf">Lab Tools</a><button onclick="doLogout()">Sign out</button></div>
   </header>
-  <nav class="tabs" id="tabs"></nav>
+  <div class="tabwrap no-print"><nav class="tabs" id="tabs"></nav><nav class="tabs sub" id="subtabs" aria-label="Pages in this group"></nav></div>
   <main id="main"></main>
 </div>
 <div id="modal-host"></div>
@@ -425,7 +427,7 @@ async function refreshIfStale(maxAgeMs) {
 document.addEventListener("visibilitychange", () => refreshIfStale(0));
 window.addEventListener("focus", () => refreshIfStale(0));
 // Switching tabs or pages on the site (My list, Everyone, a person, Overview, Milestones…) reloads too.
-document.addEventListener("click", e => { if (e.target.closest("#tabs button")) setTimeout(() => refreshIfStale(0), 0); });
+document.addEventListener("click", e => { if (e.target.closest("#tabs button, #subtabs button")) setTimeout(() => refreshIfStale(0), 0); });
 setInterval(() => refreshIfStale(5 * 60e3), 60e3);
 
 // ── Data ──────────────────────────────────────────────────────────────────────────────────────────
@@ -662,8 +664,17 @@ function semesterChecks(p) {
 
 // ── Rendering ───────────────────────────────────────────────────────────────────────────────────
 const topNav = v => [["mylist", "My list"], ["everyone", "Everyone"], ["output", "Lab output"], ["opps", "Opportunities &amp; dates"]].map(([k, l]) => `<button class="${v === k ? "active" : ""}" onclick="view='${k}';personId=null;render()">${l}</button>`).join("");
+// A person's pages, in groups. Clicking a group opens its first page.
+const tabGroups = p => [
+  ["Overview", [["overview", "Overview"]]],
+  ["Meetings", [["ones", "One-on-ones"], ...(writesReports(p) || mine("reports").length ? [["reports", "Monthly reports"]] : []), ["updates", "Updates"], ...(isMentor ? [["notes", "My notes"]] : [])]],
+  ["Research", [["papers", "Papers"], ["activities", "Talks, awards &amp; more"], ["opps", "Opportunities"]]],
+  [isGrad(p) ? "Degree" : "Milestones", [["milestones", "Milestones"], ["courses", "Courses"]]],
+  ["Profile", [["profile", "Profile"], ["cv", "CV"], ["support", "Support &amp; letters"]]],
+];
 function render() {
-  const tabs = document.getElementById("tabs"), main = document.getElementById("main");
+  const tabs = document.getElementById("tabs"), main = document.getElementById("main"), sub = document.getElementById("subtabs");
+  sub.innerHTML = "";
   if (view === "everyone") {
     tabs.innerHTML = topNav("everyone");
     main.innerHTML = renderEveryone(); return;
@@ -681,9 +692,9 @@ function render() {
     main.innerHTML = renderOppAdmin(); return;
   }
   const p = P(); if (!p) { view = "everyone"; return render(); }
-  const T = [["overview", "Overview"], ["milestones", "Milestones"], ["courses", "Courses"], ["papers", "Papers"], ["activities", "Talks, awards & more"], ["opps", "Opportunities"], ["support", "Support & letters"], ["updates", "Updates"], ...(writesReports(p) || mine("reports").length ? [["reports", "Monthly reports"]] : []), ["ones", "One-on-ones"], ["profile", "Profile"], ["cv", "CV"]];
-  if (isMentor) T.push(["notes", "My notes"]);
-  tabs.innerHTML = (isMentor ? `<button onclick="view='mylist';personId=null;render()">My list</button><button onclick="goEveryone()">← Everyone</button><span class="sep"></span>` : "") + T.map(([k, l]) => `<button class="${tab === k ? "active" : ""}" onclick="setTab('${k}')">${l}</button>`).join("");
+  const groups = tabGroups(p), g = groups.find(x => x[1].some(([k]) => k === tab)) || groups[0];
+  tabs.innerHTML = (isMentor ? `<button onclick="view='mylist';personId=null;render()">My list</button><button onclick="goEveryone()">← Everyone</button><span class="sep"></span><span class="who">${esc(p.name)}</span>` : "") + groups.map(x => `<button class="${x === g ? "active" : ""}" onclick="setTab('${x[1][0][0]}')">${x[0]}</button>`).join("");
+  sub.innerHTML = g[1].length > 1 ? g[1].map(([k, l]) => `<button class="${tab === k ? "active" : ""}" onclick="setTab('${k}')">${l}</button>`).join("") : "";
   const fn = { overview: renderOverview, milestones: renderMilestones, courses: renderCourses, papers: renderPapers, activities: renderActivities, opps: renderOpps, support: renderSupport, updates: renderUpdates, profile: renderProfile, cv: renderCV, notes: renderNotes, ones: renderOnes, reports: renderReports }[tab];
   main.innerHTML = fn(p);
 }
