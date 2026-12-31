@@ -146,12 +146,15 @@
   .com-row { display: grid; grid-template-columns: 1.2fr 1fr 1fr 130px 32px; gap: 8px; margin-bottom: 8px; }
   @media (max-width: 640px) { .com-row { grid-template-columns: 1fr 1fr; } }
 
-  .ag { max-width: 840px; } .ag-sec { margin-bottom: 26px; } .ag-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; } .ag-h h4 { margin: 0; font-size: 16px; color: var(--evergreen); } .ag-sec > .hint { margin: 4px 0; }
-  .ln, .ln-d { border-top: 1px solid var(--line); font-size: 14px; } .ln summary, .ln-d { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; align-items: baseline; } .ln summary { cursor: pointer; list-style: none; } .ln summary::-webkit-details-marker { display: none; }
-  .ln-t::before { content: "›"; display: inline-block; width: 14px; color: var(--muted); transition: transform .1s; } .ln[open] .ln-t::before { transform: rotate(90deg) translateX(1px); } .ln summary:hover .ln-t { color: var(--teal); }
-  .ln-r { flex: none; color: var(--muted); font-size: 13px; text-align: right; } .ln-late { color: #a3261b; font-weight: 600; } .ln-b { padding: 0 0 12px 14px; } .ln-b .hint { margin: 0 0 4px; } .ln-b ul { margin: 0; padding-left: 18px; } .ln-k { margin: 8px 0 2px; font-size: 12.5px; color: var(--muted); } .ln-done .ln-t { color: var(--muted); text-decoration: line-through; }
-  .ag-t { min-height: 42px; field-sizing: content; } .ag-m { margin: 6px 0; font-size: 14px; }
-  @media (max-width: 560px) { .ln summary, .ln-d { gap: 8px; } .ln-r { max-width: 45%; } }
+  .ag { max-width: 920px; } .ag > .card { margin-bottom: 14px; }
+  .gls { display: grid; grid-template-columns: minmax(0, 2.2fr) repeat(3, minmax(0, 1fr)); } .gl { padding: 12px 16px; border-left: 1px solid var(--line); } .gl:first-child { border-left: 0; } .gl b { display: block; font-size: 22px; line-height: 1.2; color: var(--evergreen); } .gl span { font-size: 13px; color: var(--muted); } .gl-warn b { color: #9a5a00; } .gl-bad b { color: #a3261b; } .gl-ok b { color: var(--teal); }
+  .ag-sec { background: #fff; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 14px; overflow: hidden; } .ag-h { display: flex; justify-content: space-between; align-items: center; min-height: 42px; padding: 5px 16px; background: #eef3ea; } .ag-h h4 { margin: 0; font-size: 16px; color: var(--evergreen); } .ag-b { padding: 2px 16px 4px; } .ag-b > .hint, .ag-b > .ag-t, .ag-b > .ag-ans { margin: 12px 0; } .ag-b > .ag-t { width: 100%; }
+  .ln, .ln-d { border-top: 1px solid var(--line); } .ag-b > :first-child { border-top: 0; } .ln summary, .ln-d { display: grid; grid-template-columns: minmax(0, 1fr) 100px 96px; gap: 14px; padding: 11px 0; align-items: center; } .ln summary { cursor: pointer; list-style: none; } .ln summary::-webkit-details-marker { display: none; }
+  .ln-t { font-size: 15px; font-weight: 600; color: var(--ink); } .ln .ln-t { position: relative; padding-left: 18px; } .ln .ln-t::before { content: "›"; position: absolute; left: 0; font-size: 18px; line-height: 1.1; color: var(--muted); } .ln[open] > summary .ln-t::before { transform: rotate(90deg); } .ln summary:hover .ln-t { color: var(--teal); }
+  .ag small { display: block; font-size: 12.5px; font-weight: 400; color: var(--muted); } .ln-r { font-size: 14px; text-align: right; } .ln-r b { font-weight: 600; } .ln-late { color: #a3261b; } .ln-soon { color: #9a5a00; } .ln-bar { display: block; height: 7px; border-radius: 4px; background: #e4eadf; overflow: hidden; margin-bottom: 3px; } .ln-bar i { display: block; height: 100%; background: var(--teal); }
+  .ln-b { padding: 0 0 14px 18px; } .ln-b .hint { margin: 0 0 4px; } .ln-b ul { margin: 0; padding-left: 18px; } .ln-k { margin: 8px 0 2px; font-size: 12.5px; color: var(--muted); } .ln-done .ln-t { color: var(--muted); }
+  .ag-t { min-height: 42px; field-sizing: content; } .ag-m { margin: 10px 0; font-size: 14px; } .ag .ag-ans { font-size: 14.5px; } .ag .ag-foot { border-top: 0; padding: 2px 0 18px; }
+  @media (max-width: 600px) { .gls { grid-template-columns: repeat(3, 1fr); } .gl-w { grid-column: 1 / -1; border-bottom: 1px solid var(--line); } .gl:nth-child(2) { border-left: 0; } .ln summary, .ln-d { grid-template-columns: minmax(0, 1fr) 82px; gap: 6px 10px; } .ln-t { grid-row: span 2; } .ln-s { order: 3; text-align: right; } .ln-s:empty { display: none; } }
   .act-tools { display: flex; gap: 8px; margin-top: 7px; align-items: center; flex-wrap: wrap; } .act-tools input { flex: 1; min-width: 140px; padding: 5px 9px; font-size: 13px; } .act-note { font-size: 13px; }
   .seg { display: inline-flex; flex-wrap: wrap; } .seg button { border-radius: 0; margin-left: -1px; } .seg button:first-child { border-radius: 8px 0 0 8px; margin-left: 0; } .seg button:last-child { border-radius: 0 8px 8px 0; }
   .on-done { background: var(--teal) !important; color: #fff !important; } .on-moving { background: var(--blue) !important; color: #fff !important; } .on-stuck { background: var(--danger) !important; color: #fff !important; } .on-warn { background: var(--amber) !important; color: #fff !important; }
@@ -2022,14 +2025,16 @@ function finishAct(id) { const a = D.actions.find(x => x.action_id === id); askR
 function editActResult(id) { const a = D.actions.find(x => x.action_id === id); askResult(a.title, a.result, false, t => setAct(id, { result: t })); }
 // One line per item. Click it for the controls and details; what's open stays open when the page redraws.
 const agOpen = new Set();
-const agLine = (key, title, right, body, cls) => `<details class="ln ${cls || ""}" ${agOpen.has(key) ? "open" : ""} ontoggle="agOpen[this.open?'add':'delete']('${key}')"><summary><span class="ln-t">${title}</span><span class="ln-r">${right}</span></summary><div class="ln-b">${body}</div></details>`;
+const agLine = (key, title, right, body, cls) => `<details class="ln ${cls || ""}" ${agOpen.has(key) ? "open" : ""} ontoggle="agOpen[this.open?'add':'delete']('${key}')"><summary><span class="ln-t">${title}</span>${Array.isArray(right) ? `<span class="ln-s">${right[0]}</span><span class="ln-r">${right[1]}</span>` : `<span class="ln-s"></span><span class="ln-r">${right}</span>`}</summary><div class="ln-b">${body}</div></details>`;
+const whenDue = d => { const n = daysTo(d); return `<b class="${n < 0 ? "ln-late" : n <= 7 ? "ln-soon" : ""}">${fmtD(d).replace(/, \d{4}$/, "")}</b><small>${n < 0 ? `${-n} day${n === -1 ? "" : "s"} late` : n === 0 ? "today" : n === 1 ? "tomorrow" : n <= 30 ? `in ${n} days` : pDate(iso(pDate(d))).getFullYear()}</small>`; };
 function actRow(a) {
   const yours = isMentor ? a.owner === "michael" : a.owner === "them", id = a.action_id, done = a.status === "done";
   const btn = (s, l) => `<button class="sm${a.status === s ? " on-" + s : ""}" aria-pressed="${a.status === s}" onclick="${s === "done" && !done ? `finishAct('${id}')` : `setAct('${id}',{status:'${a.status === s ? "open" : s}'})`}">${l}</button>`;
-  const due = a.review_on && !a.sent_on ? a.review_on : a.due_on, late = due && daysTo(due) < 0;
-  const right = done ? `<span class="badge ok">done</span>` : [a.owner === "michael" ? (isMentor ? "yours" : "Michael") : "", a.status !== "open" ? `<span class="badge ${ACT[a.status][0]}">${ACT[a.status][1]}</span>` : "", due ? `<span class="${late ? "ln-late" : ""}">${a.review_on && !a.sent_on ? "to Michael " : ""}${fmtD(due)}${late ? ", late" : ""}</span>` : ""].filter(Boolean).join(" ");
+  const due = a.review_on && !a.sent_on ? a.review_on : a.due_on;
+  const right = [`<span class="badge ${done ? "ok" : ACT[a.status][0]}">${done ? "done" : a.status === "open" ? "no update" : ACT[a.status][1]}</span>`, done || !due ? "" : whenDue(due)];
+  const who = [a.owner === "michael" && (isMentor ? "yours" : "Michael's"), !done && a.review_on && (a.sent_on ? "sent to Michael" : `draft to Michael, due ${fmtD(a.due_on)}`)].filter(Boolean).join(" · ");
   const facts = [a.review_on && (a.sent_on ? `Sent to Michael ${fmtD(a.sent_on)}` : `To Michael by ${fmtD(a.review_on)}`), a.due_on && `Due ${fmtD(a.due_on)}`, a.first_due && a.first_due !== a.due_on && `first set for ${fmtD(a.first_due)}`].filter(Boolean).join(" · ");
-  return agLine(id, esc(a.title), right, `${facts ? `<p class="hint">${facts}</p>` : ""}${done ? resultLine(a.result, `editActResult('${id}')`) : ""}
+  return agLine(id, `${esc(a.title)}${who ? `<small>${who}</small>` : ""}`, right, `${facts ? `<p class="hint">${facts}</p>` : ""}${done ? resultLine(a.result, `editActResult('${id}')`) : ""}
     <div class="act-tools no-print">${yours ? `<span class="seg">${btn("done", "Done")}${btn("moving", "On track")}${btn("stuck", "Stuck")}</span>${a.review_on && a.owner === "them" && !done ? `<button class="sm" onclick="setAct('${id}',{sent_on:${a.sent_on ? "null" : "iso(TODAY)"}})">${a.sent_on ? "Not sent yet" : "Sent to Michael"}</button>` : ""}<input value="${esc(a.note || "")}" maxlength="2000" aria-label="Note on ${esc(a.title)}" placeholder="${a.status === "stuck" ? "What's in the way?" : "Short note (optional)"}" onchange="setAct('${id}',{note:this.value.trim()||null})">`
       : a.note ? `<span class="act-note">${esc(a.note)}</span>` : a.status === "open" ? `<span class="hint">No update yet.</span>` : ""}${isMentor ? `<button class="sm" onclick="editAct('${id}')">Edit</button>` : ""}</div>`, done ? "ln-done" : "");
 }
@@ -2097,27 +2102,31 @@ function renderAgenda(p) {
   const todo = openActs(pid).concat(isMentor ? [] : doneSince(pid)).sort((x, y) => (x.status === "done") - (y.status === "done") || (x.review_on || x.due_on || "9999").localeCompare(y.review_on || y.due_on || "9999") || x.created_at.localeCompare(y.created_at) || x.action_id.localeCompare(y.action_id));
   const ready = val1("ready_at"), started = AG_FIELDS.some(f => val1(f.k)), topics = val1("mentor_topics"), mood = val1("mood");
   const badge = ready ? `<span class="badge ok">ready</span>` : started ? `<span class="badge blue">started</span>` : `<span class="badge">not started</span>`;
-  const sec = (t, body, btn) => `<section class="ag-sec"><div class="ag-h"><h4>${t}</h4>${btn || ""}</div>${body}</section>`;
+  const sec = (t, body, btn, cls) => `<section class="ag-sec ${cls || ""}"><div class="ag-h"><h4>${t}</h4>${btn || ""}</div><div class="ag-b">${body}</div></section>`;
   const cm = mine("reviews").filter(r => pDate(r.held_on) <= TODAY).sort((x, y) => y.held_on.localeCompare(x.held_on))[0], l1 = lastOne(pid);
   const cmRow = cm && cm.notes && (!l1 || cm.held_on > l1.held_on) ? agLine("cm-" + pid, `Notes from ${cm.kind === "annual" ? "the committee meeting" : REVKIND[cm.kind].toLowerCase()}`, fmtD(cm.held_on), `<div class="ag-ans">${rich(cm.notes)}</div>`) : "";
   const sTodo = sec("To do", todo.map(actRow).join("") + cmRow || `<p class="hint">Nothing yet. What you agree on at each meeting stays here until it's done.</p>`, isMentor ? `<button class="sm no-print" onclick="editAct()">Add</button>` : "");
   const pRow = x => {
     const l = stepsOf(x), w = l.filter(z => !z.from), i = l.findIndex(z => !z.done && !z.from), q = openAsks(x), lk = linksOf(x);
-    return agLine(x.paper_id, esc(x.title), `${w.filter(z => z.done).length} of ${w.length} steps${q.length ? ` · ${q.length} request${q.length > 1 ? "s" : ""}` : ""}`,
+    return agLine(x.paper_id, esc(x.title), [q.length ? `<span class="badge warn">${q.length} request${q.length > 1 ? "s" : ""}</span>` : "", `<span class="ln-bar"><i style="width:${w.length ? 100 * w.filter(z => z.done).length / w.length : 0}%"></i></span><small>${w.filter(z => z.done).length} of ${w.length} steps</small>`],
       `${i < 0 ? "" : `<p class="ln-k">Next step</p>${stepRow(x, l[i], i)}`}${q.length ? `<p class="ln-k">Still open from ${esc([...new Set(q.map(o => o.z.from))].join("; "))}</p>${q.map(o => stepRow(x, o.z, o.i)).join("")}` : ""}<p class="ln-k">${lk.map(z => `<a href="${esc(z.url)}" target="_blank" rel="noopener">${esc(z.label || "Link")} ↗</a> · `).join("")}<a onclick="setTab('papers')">All steps and files</a></p>`);
   };
   const sPapers = papers.length || isGrad(p) ? sec("Papers", papers.map(pRow).join("") || `<p class="hint">None in progress. Add the next one on the <a onclick="setTab('papers')">Papers tab</a>.</p>`) : "";
-  const dates = agendaDates(p).map(x => ({ d: x.d, h: esc(x.t) })).concat(agendaOpps(p).filter(o => !openActs(pid).some(a => a.due_on === o.due_on)).map(o => ({ d: pDate(o.due_on), h: `${esc(o.title)}${oppLink(o, "details")} <span class="hint">optional</span>` }))).sort((x, y) => x.d - y.d);
-  const dRow = x => `<div class="ln-d"><span>${x.h}</span><span class="ln-r ${daysTo(x.d) < 0 ? "ln-late" : ""}">${fmtD(x.d)}</span></div>`;
+  const dates = agendaDates(p).map(x => ({ d: x.d, h: esc(x.t) })).concat(agendaOpps(p).filter(o => !openActs(pid).some(a => a.due_on === o.due_on)).map(o => ({ d: pDate(o.due_on), h: `${esc(o.title)}${oppLink(o, "details")}`, o: 1 }))).sort((x, y) => x.d - y.d);
+  const dRow = x => `<div class="ln-d"><span class="ln-t">${x.h}</span><span class="ln-s">${x.o ? `<span class="badge">optional</span>` : ""}</span><span class="ln-r">${whenDue(x.d)}</span></div>`;
   const sDates = dates.length ? sec("Coming up", dates.slice(0, 4).map(dRow).join("") + (dates.length > 4 ? agLine("dates-" + pid, `${dates.length - 4} more`, "", dates.slice(4).map(dRow).join("")) : "")) : "";
   const prevRep = mine("reports").filter(r => r.plan && r.submitted_at).sort((x, y) => y.month.localeCompare(x.month))[0];
+  const act0 = openActs(pid), nx = act0.filter(a => a.owner === "them" && (a.review_on || a.due_on)).map(a => ({ t: a.title, d: a.review_on && !a.sent_on ? a.review_on : a.due_on })).filter(x => x.d).sort((x, y) => x.d.localeCompare(y.d))[0];
+  const stuckN = act0.filter(a => a.status === "stuck").length, reqN = papers.reduce((n, x) => n + openAsks(x).length, 0), resN = newResults(p).filter(x => x.r).length;
+  const tile = (n, l, c) => `<div class="gl ${c || ""}"><b>${n}</b><span>${l}</span></div>`;
+  const glance = `<div class="gls">${nx ? tile(fmtD(nx.d).replace(/, \d{4}$/, ""), `Next due: ${esc(nx.t)}`, `gl-w ${daysTo(nx.d) < 0 ? "gl-bad" : daysTo(nx.d) <= 7 ? "gl-warn" : ""}`) : tile("None", "Nothing with a date", "gl-w")}${tile(stuckN, "stuck", stuckN ? "gl-bad" : "")}${tile(reqN, `open request${reqN === 1 ? "" : "s"}`)}${tile(resN, `new result${resN === 1 ? "" : "s"}`, resN ? "gl-ok" : "")}</div>`;
   let main;
   if (isMentor) {
     const raise = worthRaising(p), got = newResults(p).filter(x => x.r), ans = AG_FIELDS.filter(f => val1(f.k));
     const them = t => t.replace(/\bI'm\b/, "they're").replace(/\bI'll\b/, "they'll").replace(/\bI\b/, "they");
     main = sec("Your topics", `<textarea id="ag-mentor_topics" class="ag-t no-print" maxlength="5000" aria-label="Your topics" placeholder="What you want to talk about. ${first} sees this" oninput="agSet('mentor_topics',this.value)" onblur="agFlush().catch(()=>{})">${esc(topics || "")}</textarea>`)
       + sec(`${first}'s topics`, (mood ? `<p class="ag-m"><span class="badge ${MOOD[mood][0]}">${MOOD[mood][1]}</span> ${esc(val1("mood_note") || "")}</p>` : "") + ans.map(f => `<div class="ag-q"><b>${them(f.l)}</b><div class="ag-ans">${rich(val1(f.k))}</div></div>`).join("") || `<p class="hint">${first} hasn't filled this in yet.</p>`)
-      + (got.length ? sec("New results", got.map(x => `<div class="got-r"><b>${esc(x.t)}</b> <span class="hint">${esc(x.w)}</span><div>${rich(x.r)}</div></div>`).join("")) : "")
+      + (got.length ? sec("New results", got.map(x => `<div class="got-r"><b>${esc(x.t)}</b><small>${esc(x.w)}</small><div>${rich(x.r)}</div></div>`).join("")) : "")
       + sTodo + sPapers + sDates
       + (raise.length ? `<div class="no-print">${agLine("raise-" + pid, "Worth raising", `${raise.length}, only you see this`, `<ul>${raise.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`)}</div>` : "");
   } else {
@@ -2125,9 +2134,10 @@ function renderAgenda(p) {
     main = (topics ? sec("Michael's topics", `<div class="ag-ans">${rich(topics)}</div>`) : "") + sTodo + sPapers + sDates
       + sec("Your topics", AG_FIELDS.map(q).join("") + `<div class="ag-q"><label>How are things going?</label><span class="seg">${Object.entries(MOOD).map(([k, [c, l]]) => `<button class="sm${mood === k ? " on-" + (c === "warn" ? "warn" : c === "bad" ? "stuck" : c === "ok" ? "done" : "moving") : ""}" aria-pressed="${mood === k}" onclick="agSet('mood','${k}',true).catch(()=>{});render()">${l}</button>`).join("")}</span>${mood ? `<input id="ag-mood_note" style="margin-top:8px" maxlength="2000" aria-label="Anything to add" value="${esc(val1("mood_note") || "")}" placeholder="Anything to add? (optional)" oninput="agSet('mood_note',this.value)">` : ""}</div>`);
   }
-  return `<div class="card ag"><div class="card-head"><div><h3>${d ? agendaWhen(d) : "Next meeting"} ${badge}</h3></div>
+  return `<div class="ag"><div class="card"><div class="card-head"><div><h3>${d ? agendaWhen(d) : "Next meeting"} ${badge}</h3></div>
       <span class="no-print" style="display:flex;gap:8px;align-items:center"><span class="sub" id="ag-state" role="status"></span><button class="sm" onclick="this.hidden=true;this.nextElementSibling.hidden=false">Change date</button><input hidden type="date" aria-label="Meeting date" style="width:auto" value="${d ? iso(d) : ""}" onchange="if(this.value){agSet('meets_on',this.value,true).then(render).catch(()=>{})}"><button class="sm" onclick="window.print()">Print</button></span></div>
-    <div class="card-body ag-body">${main}</div>
+    ${glance}</div>
+    ${main}
     <div class="ag-foot no-print">${isMentor ? `<button class="primary" onclick="logOne()">Log this meeting</button>` : ready ? `<span class="hint">Marked ready. You can still change it until you meet.</span><button onclick="agSet('ready_at',null,true).then(render).catch(()=>{})">Not ready after all</button>` : `<button class="primary" onclick="agReady()">Ready for Michael</button>`}</div></div>`;
 }
 async function agReady() {
