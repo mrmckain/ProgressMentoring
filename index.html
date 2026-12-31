@@ -163,6 +163,8 @@
   @media (max-width: 700px) { .log-row { grid-template-columns: 1fr 1fr; padding-bottom: 8px; border-bottom: 1px solid var(--line); } .log-row .lr-t { grid-column: 1 / -1; } }
   .ps { display: flex; gap: 9px; align-items: flex-start; margin: 0; padding: 5px 0; font-size: 13.5px; font-weight: 400; color: var(--ink); cursor: pointer; } .ps input { margin-top: 4px; } .ps .badge { margin-left: auto; }
   .ps-done { color: var(--muted); text-decoration: line-through; } .ps-bar { display: flex; align-items: center; gap: 10px; margin: 6px 0; } .ps-bar .bar { flex: 1; max-width: 260px; } .ps-bar .hint { margin: 0; }
+  .res { font-size: 13px; background: var(--teal-soft); border-radius: 7px; padding: 6px 10px; margin: 4px 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; break-inside: avoid; } .ps + .res { margin-left: 24px; }
+  .got { border: 1px solid var(--line); border-left: 4px solid var(--teal); border-radius: 8px; padding: 10px 14px; margin-bottom: 18px; font-size: 13.5px; } .got > b { color: var(--evergreen); font-size: 14px; } .got-r { border-top: 1px solid #eef1ea; padding: 8px 0; margin-top: 6px; white-space: pre-wrap; } .got-r > div { white-space: normal; }
   .ps-list { columns: 2 300px; column-gap: 36px; } .ps-list .ps { break-inside: avoid; }
   .es-row { display: grid; grid-template-columns: minmax(0, 1fr) 145px 32px 32px; gap: 6px; margin-bottom: 6px; }
   .ps span:nth-child(2) { min-width: 0; } .pc-info { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px 36px; font-size: 13.5px; } .pc-h { display: flex; align-items: center; gap: 10px; color: var(--evergreen); font-size: 14px; } .pc-h .hint { margin: 0; }
@@ -1031,9 +1033,27 @@ const authorsOf = x => Array.isArray(x.author_list) ? x.author_list : [];
 const linksOf = x => (Array.isArray(x.links) ? x.links : []).filter(l => /^https?:\/\//i.test(l.url || ""));
 async function savePaper(id, v) { const { data } = await ok(sb.from("pm_papers").update(v).eq("paper_id", id).select()); D.papers = D.papers.map(x => x.paper_id === id ? data[0] || x : x); render(); }
 const saveSteps = (id, steps) => savePaper(id, { steps });
-function tickStep(id, i) { const l = stepsOf(D.papers.find(x => x.paper_id === id)).map(z => ({ ...z })); l[i].done = l[i].done ? null : iso(TODAY); return saveSteps(id, l); }
+// Finishing something means saying what came of it, in 2 or 3 sentences. The usual writing steps can skip it; Michael always can.
+const WRITING_STEPS = ["Question and outline agreed", "Authors and order agreed", "Methods and results drafted", "Introduction drafted", "Discussion drafted", "Full draft to Michael", "Coauthor comments in", "Submitted"];
+const RESULT_WORDS = 15;
+function askResult(title, was, optional, save) {
+  const skip = optional || isMentor;
+  modal(was ? "Edit the result" : "What was the result?", `<p style="margin:0 0 10px"><b>${esc(title)}</b></p><div class="field"><label for="f-res">In 2 or 3 sentences: what did you find or finish, and what does it mean for what comes next?${skip ? " (optional)" : ""}</label><textarea id="f-res" maxlength="2000" style="min-height:110px" placeholder="Give the main number or finding first. A result that didn't work counts too.">${esc(was || "")}</textarea></div>`, async () => {
+    const t = val("f-res");
+    if (!skip && (!t || t.split(/\s+/).length < RESULT_WORDS)) return mErr("Write 2 or 3 full sentences so Michael can follow the result without opening the files.");
+    await save(t); closeModal(); toast("Saved");
+  }, was ? "Save" : "Mark done");
+  document.getElementById("m-bg").onclick = null; document.getElementById("f-res").focus();
+}
+function tickStep(id, i) {
+  const x = D.papers.find(y => y.paper_id === id), l = stepsOf(x).map(z => ({ ...z })), z = l[i];
+  if (z.done) { z.done = null; z.at = null; return saveSteps(id, l); }   // the result is kept, in case it was unticked by accident
+  askResult(z.t, z.result, !z.from && WRITING_STEPS.includes(z.t), t => { Object.assign(z, { done: iso(TODAY), at: new Date().toISOString(), result: t }); return saveSteps(id, l); });
+}
+function editResult(id, i) { const x = D.papers.find(y => y.paper_id === id), l = stepsOf(x).map(z => ({ ...z })), z = l[i]; askResult(z.t, z.result, !z.from && WRITING_STEPS.includes(z.t), t => { z.result = t; return saveSteps(id, l); }); }
+const resultLine = (t, edit) => t ? `<div class="res">${rich(t)} <a class="no-print" onclick="${edit}">edit</a></div>` : "";
 const stepDue = z => z.done ? `<span class="badge ok">${fmtD(z.done)}</span>` : z.due ? `<span class="badge ${daysTo(z.due) < 0 ? "bad" : daysTo(z.due) <= 14 ? "warn" : ""}">${fmtD(z.due)}${daysTo(z.due) < 0 ? " · late" : ""}</span>` : "";
-const stepRow = (x, z, i) => `<label class="ps"><input type="checkbox" ${z.done ? "checked" : ""} onchange="tickStep('${x.paper_id}',${i})"><span class="${z.done ? "ps-done" : ""}">${esc(z.t)}</span>${stepDue(z)}</label>`;
+const stepRow = (x, z, i) => `<label class="ps"><input type="checkbox" ${z.done ? "checked" : ""} onclick="event.preventDefault();tickStep('${x.paper_id}',${i})"><span class="${z.done ? "ps-done" : ""}">${esc(z.t)}</span>${stepDue(z)}</label>${z.done ? resultLine(z.result, `editResult('${x.paper_id}',${i})`) : ""}`;
 const paperBar = x => { const l = stepsOf(x).filter(z => !z.from), n = l.filter(z => z.done).length; return `<div class="ps-bar"><div class="bar"><div style="width:${l.length ? 100 * n / l.length : 0}%"></div></div><span class="hint">${n} of ${l.length}</span></div>`; };
 function paperCard(x) {
   const au = authorsOf(x), mails = au.map(a => a.email).filter(Boolean), groups = [...new Set(asks(x).map(o => o.z.from))];
@@ -1081,9 +1101,10 @@ function addAsks(id) {
 }
 function editSteps(id) {
   const x = D.papers.find(y => y.paper_id === id);
-  const row = (z = {}) => `<div class="es-row" data-done="${z.done || ""}" data-from="${esc(z.from || "")}"><input class="es-t" maxlength="500" aria-label="Step" value="${esc(z.t || "")}" placeholder="Step"><input class="es-d" type="date" aria-label="Due" value="${z.due || ""}"><button class="sm" aria-label="Move up" onclick="const r=this.parentNode;r.previousElementSibling&&r.parentNode.insertBefore(r,r.previousElementSibling)">↑</button><button class="sm" aria-label="Remove" onclick="this.parentNode.remove()">×</button></div>`;
-  modal("Steps and dates", `<p class="hint" style="margin-top:0"><b>${esc(x.title)}</b>. Change these to fit the paper. Dates are optional.</p><div id="es">${stepsOf(x).map(z => row(z)).join("")}</div><button class="sm" id="es-add">Add a step</button>`, async () => {
-    const l = [...document.querySelectorAll(".es-row")].map(e => ({ t: e.querySelector(".es-t").value.trim(), due: e.querySelector(".es-d").value || null, done: e.dataset.done || null, ...(e.dataset.from ? { from: e.dataset.from } : {}) })).filter(z => z.t);
+  const row = (z = {}, i = "") => `<div class="es-row" data-i="${i}"><input class="es-t" maxlength="500" aria-label="Step" value="${esc(z.t || "")}" placeholder="Step"><input class="es-d" type="date" aria-label="Due" value="${z.due || ""}"><button class="sm" aria-label="Move up" onclick="const r=this.parentNode;r.previousElementSibling&&r.parentNode.insertBefore(r,r.previousElementSibling)">↑</button><button class="sm" aria-label="Remove" onclick="this.parentNode.remove()">×</button></div>`;
+  const orig = stepsOf(x);
+  modal("Steps and dates", `<p class="hint" style="margin-top:0"><b>${esc(x.title)}</b>. Change these to fit the paper. Dates are optional.</p><div id="es">${orig.map((z, i) => row(z, i)).join("")}</div><button class="sm" id="es-add">Add a step</button>`, async () => {
+    const l = [...document.querySelectorAll(".es-row")].map(e => ({ t: e.querySelector(".es-t").value.trim(), due: e.querySelector(".es-d").value || null })).map((z, n) => ({ done: null, ...orig[document.querySelectorAll(".es-row")[n].dataset.i], ...z })).filter(z => z.t);
     if (!l.length) return mErr("Keep at least one step.");
     await saveSteps(id, l); closeModal(); toast("Saved");
   }, "Save", { wide: true });
@@ -2006,12 +2027,14 @@ function actDue(a) {
   const d = daysTo(a.due_on), moved = a.first_due && a.first_due !== a.due_on ? `<div class="hint" style="margin:0">was ${fmtD(a.first_due)}</div>` : "";
   return `<span class="badge ${a.status === "done" ? "ok" : d < 0 ? "bad" : d <= 7 ? "warn" : ""}">${fmtD(a.due_on)}${a.status !== "done" && d < 0 ? " · late" : ""}</span>${moved}`;
 }
+function finishAct(id) { const a = D.actions.find(x => x.action_id === id); askResult(a.title, a.result, false, t => setAct(id, { status: "done", result: t })); }
+function editActResult(id) { const a = D.actions.find(x => x.action_id === id); askResult(a.title, a.result, false, t => setAct(id, { result: t })); }
 function actRow(a) {
   const yours = isMentor ? a.owner === "michael" : a.owner === "them";
-  const btn = (s, l) => `<button class="sm${a.status === s ? " on-" + s : ""}" aria-pressed="${a.status === s}" onclick="setAct('${a.action_id}',{status:'${a.status === s ? "open" : s}'})">${l}</button>`;
+  const btn = (s, l) => `<button class="sm${a.status === s ? " on-" + s : ""}" aria-pressed="${a.status === s}" onclick="${s === "done" && a.status !== "done" ? `finishAct('${a.action_id}')` : `setAct('${a.action_id}',{status:'${a.status === s ? "open" : s}'})`}">${l}</button>`;
   return `<div class="act"><div class="act-main"><div><b>${esc(a.title)}</b>${a.owner === "michael" ? ` <span class="badge">${isMentor ? "yours" : "Michael"}</span>` : ""}</div><div>${actDue(a)}</div></div>
     <div class="act-tools no-print">${yours ? `<span class="seg">${btn("done", "Done")}${btn("moving", "On track")}${btn("stuck", "Stuck")}</span>${a.review_on && a.owner === "them" && a.status !== "done" ? `<button class="sm" onclick="setAct('${a.action_id}',{sent_on:${a.sent_on ? "null" : "iso(TODAY)"}})">${a.sent_on ? "Not sent yet" : "Sent to Michael"}</button>` : ""}<input value="${esc(a.note || "")}" maxlength="2000" aria-label="Note on ${esc(a.title)}" placeholder="${a.status === "stuck" ? "What's in the way?" : "Short note (optional)"}" onchange="setAct('${a.action_id}',{note:this.value.trim()||null})">`
-      : `<span class="badge ${ACT[a.status][0]}">${ACT[a.status][1]}</span>${a.note ? `<span class="act-note">${esc(a.note)}</span>` : ""}`}${isMentor ? `<button class="sm" onclick="editAct('${a.action_id}')">Edit</button>` : ""}</div></div>`;
+      : `<span class="badge ${ACT[a.status][0]}">${ACT[a.status][1]}</span>${a.note ? `<span class="act-note">${esc(a.note)}</span>` : ""}`}${isMentor ? `<button class="sm" onclick="editAct('${a.action_id}')">Edit</button>` : ""}</div>${a.status === "done" ? resultLine(a.result, `editActResult('${a.action_id}')`) : ""}</div>`;
 }
 function editAct(id, preset) {
   const a = id ? D.actions.find(x => x.action_id === id) : { kind: "product", owner: "them", ...preset };
@@ -2056,10 +2079,20 @@ function worthRaising(p) {
 }
 // Finished since the last meeting was logged (so it hasn't been talked about yet)
 const doneSince = pid => { const l = lastOne(pid); return D.actions.filter(a => a.person_id === pid && a.status === "done" && (!l || (a.done_on >= l.held_on && a.updated_at > l.created_at))); };
+// Everything finished since the last one-on-one, with what came of it. Before the first one-on-one: since the committee meeting, or 30 days.
+function sinceWhen(p) {
+  const l = lastOne(p.person_id); if (l) return l.created_at;
+  const cm = mine("reviews").filter(r => pDate(r.held_on) <= TODAY).map(r => r.held_on).sort().pop();
+  return (cm ? pDate(cm) : addDays(TODAY, -30)).toISOString();
+}
+function newResults(p) {
+  const t0 = Date.parse(sinceWhen(p)), out = [];
+  doneSince(p.person_id).filter(a => a.owner === "them").forEach(a => out.push({ t: a.title, r: a.result, d: a.done_on, w: a.kind === "product" ? "Product" : "Action item" }));
+  mine("papers").forEach(x => stepsOf(x).forEach(z => { if (z.done && z.at && Date.parse(z.at) > t0) out.push({ t: z.t, r: z.result, d: z.done, w: x.title }); }));
+  return out.sort((a, b) => (b.d || "").localeCompare(a.d || ""));
+}
 function sinceLast(p) {
-  const l = lastOne(p.person_id); if (!l) return [];
-  const after = d => d && d > l.held_on, out = [];
-  doneSince(p.person_id).forEach(a => out.push(a.title));
+  const d0 = iso(new Date(sinceWhen(p))), after = d => d && d > d0, out = newResults(p).map(x => x.t);
   mine("ms").filter(m => after(m.done_on)).forEach(m => { const s = steps(p).find(x => x.key === m.key); if (s) out.push(s.title); });
   mine("papers").filter(x => after(x.submitted_on) || after(x.published_on)).forEach(x => out.push(`${cap(AG_PSTAT[x.status])}: ${x.title}`));
   return out;
@@ -2077,7 +2110,7 @@ function renderAgenda(p) {
   const prevRep = mine("reports").filter(r => r.plan && r.submitted_at).sort((x, y) => y.month.localeCompare(x.month))[0], fresh = sinceLast(p);
   const mood = agVal(pid, "mood"), sec = (n, t, sub, body) => `<section class="ag-sec"><h4><span class="ag-n">${n}</span>${t}</h4>${sub ? `<p class="hint">${sub}</p>` : ""}${body}</section>`;
   const badge = ready ? `<span class="badge ok">ready ${fmtD(new Date(ready))}</span>` : started ? `<span class="badge blue">started</span>` : `<span class="badge">not started</span>`;
-  const raise = isMentor ? worthRaising(p) : [];
+  const raise = isMentor ? worthRaising(p) : [], got = isMentor ? newResults(p) : [];
   const l1 = lastOne(pid), cm = mine("reviews").filter(r => pDate(r.held_on) <= TODAY).sort((x, y) => y.held_on.localeCompare(x.held_on))[0];
   const since = cm && (!l1 || cm.held_on > l1.held_on) ? `Last meeting: ${cm.kind === "annual" ? "committee meeting" : REVKIND[cm.kind].toLowerCase()}, ${fmtD(cm.held_on)}.` : l1 ? `Last one-on-one: ${fmtD(l1.held_on)}.` : "";
   const s1 = sec(1, "What you agreed on", [since, !isMentor && todo.length && "Tap where each one stands."].filter(Boolean).join(" "), (cm && since.startsWith("Last meeting") && cm.notes ? `<details class="ag-asks"><summary>Notes from that meeting</summary><div class="ag-ans">${rich(cm.notes)}</div></details>` : "") + (todo.map(actRow).join("") || `<p class="hint ag-none">Nothing on the list yet. What you agree on at each meeting stays here until it's done.</p>`) + (isMentor ? `<button class="sm no-print" style="margin-top:8px" onclick="editAct(null,{kind:'action'})">Add an action item</button>` : ""));
@@ -2086,7 +2119,7 @@ function renderAgenda(p) {
   const s3 = sec(3, "Dates ahead", "", (dates.map(x => `<div class="ag-date"><span class="badge ${daysTo(x.d) < 0 ? "bad" : daysTo(x.d) <= 14 ? "warn" : ""}">${fmtD(x.d)}</span><span>${esc(x.t)}${x.n ? `<span class="hint"> · ${esc(x.n)}</span>` : ""}</span></div>`).join("") || `<p class="hint ag-none">Nothing in the next 75 days.</p>`) + (opps.length ? `<p class="hint" style="margin:8px 0 2px">Open to ${isMentor ? first : "you"}, due soon</p>${opps.map(o => `<div class="ag-date"><span class="badge ${daysTo(o.due_on) <= 14 ? "warn" : ""}">${fmtD(o.due_on)}</span><span>${esc(o.title)}${oppLink(o, "details")}</span></div>`).join("")}` : ""));
   const q = f => isMentor ? `<div class="ag-q"><b>${f.l.replace(/\bI'm\b/, "they're").replace(/\bI'll\b/, "they'll").replace(/\bI\b/, "they")}</b><div class="ag-ans">${agVal(pid, f.k) ? rich(agVal(pid, f.k)) : `<span class="hint">Nothing yet.</span>`}</div></div>`
     : `<div class="ag-q"><label for="ag-${f.k}">${f.l}${f.req ? "" : ` <span class="hint">(if anything)</span>`}</label><p class="hint">${f.h}</p>
-      ${f.k === "shows" && fresh.length ? `<div class="ag-known"><b>Already on record since last time:</b> ${fresh.map(esc).join("; ")}. No need to repeat these.</div>` : ""}${f.k === "plan" && prevRep ? `<details class="ag-known"><summary>Your plan from the ${monthName(prevRep.month)} report</summary><div style="white-space:pre-wrap">${esc(prevRep.plan)}</div></details>` : ""}
+      ${f.k === "shows" && fresh.length ? `<div class="ag-known"><b>Already on record since last time:</b> ${fresh.map(esc).join("; ")}. Michael sees the results you wrote, so only add what's missing.</div>` : ""}${f.k === "plan" && prevRep ? `<details class="ag-known"><summary>Your plan from the ${monthName(prevRep.month)} report</summary><div style="white-space:pre-wrap">${esc(prevRep.plan)}</div></details>` : ""}
       <textarea id="ag-${f.k}" maxlength="5000" placeholder="${esc(f.ph || "")}" oninput="agSet('${f.k}',this.value)" onblur="agFlush().catch(()=>{})">${esc(agVal(pid, f.k) || "")}</textarea></div>`;
   const moodUI = isMentor ? (mood ? `<div class="ag-q"><b>How things are going</b><div class="ag-ans"><span class="badge ${MOOD[mood][0]}">${MOOD[mood][1]}</span> ${esc(agVal(pid, "mood_note") || "")}</div></div>` : "")
     : `<div class="ag-q"><label>How are things going overall?</label><span class="seg">${Object.entries(MOOD).map(([k, [c, l]]) => `<button class="sm${mood === k ? " on-" + (c === "warn" ? "warn" : c === "bad" ? "stuck" : c === "ok" ? "done" : "moving") : ""}" aria-pressed="${mood === k}" onclick="agSet('mood','${k}',true).catch(()=>{});render()">${l}</button>`).join("")}</span>
@@ -2097,12 +2130,13 @@ function renderAgenda(p) {
       ${topics && !isMentor ? `<div class="callout info"><b>Michael wants to cover:</b><div style="white-space:pre-wrap">${rich(topics)}</div></div>` : ""}
       ${isMentor ? `<div class="ag-q no-print" style="margin-top:0"><label for="ag-mentor_topics">What you want to cover (${esc(first)} sees this)</label><textarea id="ag-mentor_topics" maxlength="5000" style="min-height:54px" oninput="agSet('mentor_topics',this.value)" onblur="agFlush().catch(()=>{})">${esc(topics || "")}</textarea></div>
         ${raise.length ? `<div class="private no-print" style="padding:9px 12px;border-radius:8px;margin-bottom:14px;font-size:13.5px"><b>Worth raising</b> <span class="hint">(only you see this)</span><ul style="margin:4px 0 0;padding-left:18px">${raise.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}` : ""}
+      ${got.length ? `<div class="got"><b>New results since you last met</b> <span class="hint">${got.length}</span>${got.map(x => `<div class="got-r"><div><b>${esc(x.t)}</b> <span class="hint">${esc(x.w)} · ${fmtD(x.d)}</span></div>${x.r ? `<div>${rich(x.r)}</div>` : `<div class="hint" style="margin:0">Checked off, no result written.</div>`}</div>`).join("")}</div>` : ""}
       <div class="ag-cols"><div>${s1}${s2}${s3}</div><div><section class="ag-sec"><h4><span class="ag-n">4</span>${isMentor ? `From ${esc(first)}` : "Your part"}</h4>${isMentor ? "" : `<p class="hint">A few lines each is plenty. It saves as you type, and Michael can see it.</p>`}${AG_FIELDS.map(q).join("")}${moodUI}</section></div></div>
     </div>
     <div class="ag-foot no-print">${isMentor ? `<button class="primary" onclick="logOne()">Log this meeting</button>` : ready ? `<span class="hint">Marked ready. You can still change it until you meet.</span><button onclick="agSet('ready_at',null,true).then(render).catch(()=>{})">Not ready after all</button>` : `<button class="primary" onclick="agReady()">Ready for Michael</button>`}</div></div>`;
 }
 async function agReady() {
-  const miss = AG_FIELDS.filter(f => f.req && !agVal(personId, f.k)), quiet = openActs(personId).filter(a => a.owner === "them" && a.status === "open").length;
+  const miss = AG_FIELDS.filter(f => f.req && !agVal(personId, f.k) && !(f.k === "shows" && newResults(P()).some(x => x.r))), quiet = openActs(personId).filter(a => a.owner === "them" && a.status === "open").length;
   if (miss.length) { document.getElementById("ag-" + miss[0].k).focus(); return toast(`Still needed: ${miss.map(f => f.l).join("; ")}`, true); }
   if (quiet) return toast(`Tap where ${quiet === 1 ? "one item stands" : quiet + " items stand"} first`, true);
   await agSet("ready_at", new Date().toISOString(), true); render(); toast("Michael can see it's ready");
@@ -2115,8 +2149,8 @@ function agendaCallout(p) {
 function agendasCard() {
   const l = D.people.filter(p => !isDone(p) && (p.one_on_one_day || openAgenda(p.person_id))).map(p => ({ p, d: agendaDate(p), a: openAgenda(p.person_id) })).filter(x => x.d && daysTo(x.d) <= 7).sort((a, b) => a.d - b.d);
   if (!l.length) return "";
-  return `<div class="card"><div class="card-head"><h3>One-on-ones this week</h3></div><div class="table-wrap"><table><tbody>${l.map(({ p, d, a }) => { const need = a && lines(a.need), st = a && a.ready_at ? ["ok", "agenda ready"] : a && AG_FIELDS.some(f => a[f.k]) ? ["blue", "agenda started"] : ["", "no agenda yet"], stuck = openActs(p.person_id).filter(x => x.status === "stuck").length;
-    return `<tr class="click" onclick="openPerson('${p.person_id}');setTab('ones')"><td style="width:170px"><b>${daysTo(d) < 0 ? "Not logged: " : ""}${d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</b><div class="hint" style="margin:0">${esc(p.one_on_one_time || "")}</div></td><td><b>${esc(p.name)}</b>${need && need.length ? `<div class="hint" style="margin:0">Needs: ${esc(need[0])}${need.length > 1 ? ` (+${need.length - 1} more)` : ""}</div>` : ""}</td><td class="num">${a && a.mood && ["stretched", "struggling"].includes(a.mood) ? `<span class="badge ${MOOD[a.mood][0]}">${MOOD[a.mood][1]}</span> ` : ""}${stuck ? `<span class="badge bad">${stuck} stuck</span> ` : ""}<span class="badge ${st[0]}">${st[1]}</span></td></tr>`; }).join("")}</tbody></table></div></div>`;
+  return `<div class="card"><div class="card-head"><h3>One-on-ones this week</h3></div><div class="table-wrap"><table><tbody>${l.map(({ p, d, a }) => { const need = a && lines(a.need), st = a && a.ready_at ? ["ok", "agenda ready"] : a && AG_FIELDS.some(f => a[f.k]) ? ["blue", "agenda started"] : ["", "no agenda yet"], stuck = openActs(p.person_id).filter(x => x.status === "stuck").length, keep = personId, news = (personId = p.person_id, newResults(p).length); personId = keep;
+    return `<tr class="click" onclick="openPerson('${p.person_id}');setTab('ones')"><td style="width:170px"><b>${daysTo(d) < 0 ? "Not logged: " : ""}${d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</b><div class="hint" style="margin:0">${esc(p.one_on_one_time || "")}</div></td><td><b>${esc(p.name)}</b>${need && need.length ? `<div class="hint" style="margin:0">Needs: ${esc(need[0])}${need.length > 1 ? ` (+${need.length - 1} more)` : ""}</div>` : ""}</td><td class="num">${a && a.mood && ["stretched", "struggling"].includes(a.mood) ? `<span class="badge ${MOOD[a.mood][0]}">${MOOD[a.mood][1]}</span> ` : ""}${news ? `<span class="badge ok">${news} new result${news > 1 ? "s" : ""}</span> ` : ""}${stuck ? `<span class="badge bad">${stuck} stuck</span> ` : ""}<span class="badge ${st[0]}">${st[1]}</span></td></tr>`; }).join("")}</tbody></table></div></div>`;
 }
 
 // Log the meeting: the person's plan becomes the first draft of the next steps.
@@ -2143,7 +2177,7 @@ async function logOne() {
 }
 function pastAgenda(o) {
   const a = D.agendas.find(x => x.meeting_id === o.meeting_id); if (!a) return "";
-  const rev = (a.reviewed || []).map(r => `<div><span class="badge ${ACT[r.status][0]}">${ACT[r.status][1]}</span> ${esc(r.title)}${r.note ? ` <span class="hint">${esc(r.note)}</span>` : ""}</div>`).join("");
+  const rev = (a.reviewed || []).map(r => `<div><span class="badge ${ACT[r.status][0]}">${ACT[r.status][1]}</span> ${esc(r.title)}${r.note ? ` <span class="hint">${esc(r.note)}</span>` : ""}${r.result ? `<div class="res">${rich(r.result)}</div>` : ""}</div>`).join("");
   const body = (a.mentor_topics ? `<div class="sec"><b>Michael's topics</b>\n${rich(a.mentor_topics)}</div>` : "") + AG_FIELDS.filter(f => a[f.k]).map(f => `<div class="sec"><b>${f.l}</b>\n${rich(a[f.k])}</div>`).join("") + (a.mood ? `<div class="sec"><b>How things were going:</b> ${MOOD[a.mood][1]}${a.mood_note ? ". " + esc(a.mood_note) : ""}</div>` : "") + (rev ? `<div class="sec" style="white-space:normal"><b>Where things stood</b>${rev}</div>` : "");
   return body ? `<details style="margin-top:6px" onclick="event.stopPropagation()"><summary style="cursor:pointer;font-size:13px;color:var(--teal)">Agenda</summary><div style="margin-top:8px">${body}</div></details>` : "";
 }
