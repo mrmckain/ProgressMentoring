@@ -146,6 +146,21 @@
   .com-row { display: grid; grid-template-columns: 1.2fr 1fr 1fr 130px 32px; gap: 8px; margin-bottom: 8px; }
   @media (max-width: 640px) { .com-row { grid-template-columns: 1fr 1fr; } }
 
+  .ag-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+  @media (max-width: 900px) { .ag-cols { grid-template-columns: 1fr; gap: 0; } }
+  .ag-sec { margin-bottom: 22px; } .ag-sec h4 { margin: 0 0 4px; font-size: 15px; color: var(--evergreen); display: flex; align-items: center; gap: 8px; }
+  .ag-n { width: 21px; height: 21px; border-radius: 50%; background: var(--evergreen); color: #fff; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .ag-none { padding: 8px 0; }
+  .act { border-top: 1px solid #eef1ea; padding: 10px 0; font-size: 13.5px; } .act-main { display: flex; justify-content: space-between; gap: 12px; } .act-main > div:last-child { text-align: right; flex: none; }
+  .act-tools { display: flex; gap: 8px; margin-top: 7px; align-items: center; flex-wrap: wrap; } .act-tools input { flex: 1; min-width: 140px; padding: 5px 9px; font-size: 13px; } .act-note { font-size: 13px; }
+  .seg { display: inline-flex; flex-wrap: wrap; } .seg button { border-radius: 0; margin-left: -1px; } .seg button:first-child { border-radius: 8px 0 0 8px; margin-left: 0; } .seg button:last-child { border-radius: 0 8px 8px 0; }
+  .on-done { background: var(--teal) !important; color: #fff !important; } .on-moving { background: var(--blue) !important; color: #fff !important; } .on-stuck { background: var(--danger) !important; color: #fff !important; } .on-warn { background: var(--amber) !important; color: #fff !important; }
+  .ag-date { display: flex; gap: 10px; font-size: 13.5px; padding: 4px 0; align-items: baseline; }
+  .ag-q { margin: 14px 0; } .ag-q > label, .ag-q > b { font-size: 14px; color: var(--evergreen); font-weight: 600; } .ag-q > .hint { margin: 0 0 6px; } .ag-ans { white-space: pre-wrap; font-size: 13.5px; margin-top: 2px; overflow-wrap: anywhere; }
+  .ag-known { background: var(--teal-soft); border-radius: 7px; padding: 7px 10px; font-size: 12.5px; margin-bottom: 6px; }
+  .ag-foot { border-top: 1px solid var(--line); padding: 12px 16px; display: flex; justify-content: flex-end; gap: 10px; align-items: center; }
+  .log-row { display: grid; grid-template-columns: minmax(0, 1fr) 100px 110px 145px 32px; gap: 6px; margin-bottom: 6px; }
+  @media (max-width: 700px) { .log-row { grid-template-columns: 1fr 1fr; padding-bottom: 8px; border-bottom: 1px solid var(--line); } .log-row .lr-t { grid-column: 1 / -1; } }
   .rm-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
   .rm-row { display: flex; gap: 9px; align-items: flex-start; padding: 5px 0; margin: 0; font-size: 13.5px; font-weight: 400; color: var(--ink); cursor: pointer; }
   .rm-row input { margin-top: 4px; }
@@ -218,7 +233,7 @@ const SUPABASE_URL = "https://mzawzneyfuxlznukftua.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_oRMONDQM9onsQCZCZ9EKwQ_JDGuOlKB";
 
 let sb = null, currentUser = null, myName = "", isMentor = false;
-const D = { people: [], ms: [], courses: [], papers: [], items: [], updates: [], reviews: [], support: [], letters: [], notes: [], users: [], opps: [], memberships: [], todos: [], committees: [], cmeetings: [], requests: [], travel: [], ones: [], onenotes: [], reports: [], reminders: [] };
+const D = { people: [], ms: [], courses: [], papers: [], items: [], updates: [], reviews: [], support: [], letters: [], notes: [], users: [], opps: [], memberships: [], todos: [], committees: [], cmeetings: [], requests: [], travel: [], ones: [], onenotes: [], reports: [], reminders: [], agendas: [], actions: [] };
 let view = "everyone", personId = null, tab = "overview", cvMode = "cv";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────────────────────────
@@ -404,7 +419,7 @@ setInterval(() => refreshIfStale(5 * 60e3), 60e3);
 // ── Data ──────────────────────────────────────────────────────────────────────────────────────────
 const TABLES = { people: ["pm_people", "person_id"], ms: ["pm_milestones", "milestone_id"], courses: ["pm_courses", "course_id"], papers: ["pm_papers", "paper_id"],
   items: ["pm_items", "item_id"], updates: ["pm_updates", "update_id"], reviews: ["pm_reviews", "review_id"], support: ["pm_support", "support_id"],
-  letters: ["pm_letters", "letter_id"], notes: ["pm_private_notes", "note_id"], memberships: ["pm_memberships", "membership_id"], todos: ["pm_todos", "todo_id"], committees: ["pm_committees", "committee_id"], cmeetings: ["pm_committee_meetings", "meeting_id"], requests: ["pm_requests", "request_id"], ones: ["pm_one_on_ones", "meeting_id"], onenotes: ["pm_one_on_one_notes", "meeting_id"], reports: ["pm_reports", "report_id"], reminders: ["pm_reminders", "reminder_id"] };
+  letters: ["pm_letters", "letter_id"], notes: ["pm_private_notes", "note_id"], memberships: ["pm_memberships", "membership_id"], todos: ["pm_todos", "todo_id"], committees: ["pm_committees", "committee_id"], cmeetings: ["pm_committee_meetings", "meeting_id"], requests: ["pm_requests", "request_id"], ones: ["pm_one_on_ones", "meeting_id"], onenotes: ["pm_one_on_one_notes", "meeting_id"], reports: ["pm_reports", "report_id"], reminders: ["pm_reminders", "reminder_id"], agendas: ["pm_agendas", "agenda_id"], actions: ["pm_actions", "action_id"] };
 async function loadOne(k) { const { data, error } = await sb.from(TABLES[k][0]).select("*"); if (error) { toast("Could not load " + TABLES[k][0] + ": " + error.message, true); return; } D[k] = data || []; }
 async function loadAll() {
   const ks = Object.keys(TABLES).filter(k => !["notes", "todos", "committees", "cmeetings", "onenotes", "reminders"].includes(k) || isMentor);
@@ -767,6 +782,7 @@ function renderOverview(p) {
   ${!done && (isGrad(p) || p.position === "postdoc") && !degreesOf(p).length ? `<div class="callout info no-print">Where did you earn your earlier degrees? Add them once for your CV and letters. <button class="sm primary" onclick="editDegrees()">Add degrees</button></div>` : ""}
   ${!done && isGrad(p) && (!Array.isArray(p.committee) || p.committee.length < 2) ? `<div class="callout info no-print">Who's on your committee? Add them once and Michael won't have to ask. <button class="sm primary" onclick="editCommittee()">Add committee members</button></div>` : ""}
   ${upcomingMeetings(p)}
+  ${agendaCallout(p)}
   ${reportCallout(p)}
   <div class="tiles">
     ${!done && (p.one_on_one_day || isMentor) ? (() => { const l = lastOne(p.person_id), f = isMentor && l && flagOf(l.meeting_id); return `<div class="tile click" style="cursor:pointer" onclick="setTab('ones')" title="One-on-ones"><div class="k">One-on-one →</div><div class="v" style="font-size:20px">${p.one_on_one_day ? esc(DAYS[p.one_on_one_day].slice(0, 3)) + " " + esc(p.one_on_one_time || "") : "Not set"}</div><div class="s">${l ? "last " + fmtD(l.held_on) : "none logged yet"}${f && f !== "on_track" ? ` · <span class="badge ${FLAG[f][0]}">${FLAG[f][1]}</span>` : ""}</div></div>`; })() : ""}
@@ -1504,6 +1520,7 @@ function renderMyList() {
   const badge = d => { if (!d) return `<span class="badge">no date</span>`; const n = daysTo(d); return `<span class="badge ${n < 0 ? "bad" : n <= 7 ? "warn" : "blue"}">${fmtD(d)}${n < 0 ? " · late" : n === 0 ? " · today" : n === 1 ? " · tomorrow" : n <= 30 ? " · " + n + " days" : ""}</span>`; };
   return `<div class="page-head"><div><h2>My list</h2><p>What you're doing for people and what's coming up, across the lab and beyond it. Letters for anyone you write for, students or not, go here too.</p></div><div class="tools"><button onclick="editTodo()">Add a to-do</button><button onclick="copyText(REQ_URL)" title="${REQ_URL}">Copy request link</button><button class="primary" onclick="editLetterAny()">Log a letter</button></div></div>
     ${requestsCard()}
+    ${agendasCard()}
     <div class="tiles"><div class="tile click" style="cursor:pointer" onclick="showTile('todo')" title="See the list"><div class="k">To do →</div><div class="v">${todo.length}</div><div class="s">${todo.filter(t => t.due && daysTo(t.due) <= 7).length} in the next week</div></div>
       <div class="tile click" style="cursor:pointer" onclick="showTile('written')" title="See the list"><div class="k">Letters in ${yr} →</div><div class="v">${thisYear.length}</div><div class="s">for ${people.size} ${people.size === 1 ? "person" : "people"}</div></div>
       ${(() => { const sub = submitted(D.items).filter(i => (i.start_date || "").startsWith(yr)); return `<div class="tile click" style="cursor:pointer" onclick="showApplications('${yr}')" title="See the list"><div class="k">Applications in ${yr} →</div><div class="v">${sub.length}</div><div class="s">by ${(n => n + (n === 1 ? " lab member" : " lab members"))(new Set(sub.map(i => i.person_id)).size)} · ${sub.filter(i => i.status === "awarded").length} funded</div></div>`; })()}
@@ -1845,17 +1862,204 @@ const onesOf = pid => D.ones.filter(o => o.person_id === pid).sort((a, b) => b.h
 const lastOne = pid => onesOf(pid)[0];
 const flagOf = mid => (D.onenotes.find(n => n.meeting_id === mid) || {}).flag;
 const lastFlag = pid => { const l = lastOne(pid); return l && flagOf(l.meeting_id); };
+// Agendas: the site fills in what it knows (what was agreed, products, milestones, deadlines); the person marks where each
+// item stands and answers four short questions. What gets agreed becomes items that stay on every agenda until they're done.
+const ACT = { open: ["", "no answer yet"], moving: ["blue", "on track"], stuck: ["bad", "stuck"], done: ["ok", "done"], dropped: ["", "dropped"] };
+const MOOD = { good: ["ok", "Good"], ok: ["blue", "OK"], stretched: ["warn", "Stretched thin"], struggling: ["bad", "Struggling"] };
+const AG_FIELDS = [
+  { k: "need", l: "What I need from this meeting", req: true, h: "Decisions, feedback or help, most important first, one per line. For a decision, say which way you're leaning and why.", ph: "Which dataset should I move forward with? I'm leaning toward the first one because…" },
+  { k: "shows", l: "What's new since last time", req: true, h: "Results or changes to talk through, with the numbers that matter. Paste a link to slides or figures if you have them." },
+  { k: "stuck", l: "Where I'm stuck", h: "What you've tried and what you think is going on. Leave it blank if nothing is." },
+  { k: "plan", l: "What I'll do before the next meeting", req: true, h: "One per line. These become your action items once you've agreed on them together.", ph: "Finish the second set of extractions\nSend Michael a draft of the abstract" }];
+const openAgenda = pid => D.agendas.find(a => a.person_id === pid && !a.meeting_id);
+const openActs = pid => D.actions.filter(a => a.person_id === pid && ["open", "moving", "stuck"].includes(a.status)).sort((a, b) => (a.due_on || "9999").localeCompare(b.due_on || "9999"));
+const papersMoving = pid => D.papers.filter(x => x.person_id === pid && ["idea", "in_prep", "submitted", "in_review", "revision"].includes(x.status));
+const AG_PSTAT = { idea: "idea", in_prep: "in prep", submitted: "submitted", in_review: "in review", revision: "revising", accepted: "accepted", published: "published", preprint: "preprint" };
+// The next regular meeting day that hasn't been logged yet.
+function nextOne(p) {
+  if (!p.one_on_one_day) return null;
+  const l = lastOne(p.person_id), gap = { weekly: 1, biweekly: 8, monthly: 22 }[p.one_on_one_every || "weekly"];
+  let d = TODAY; if (l && addDays(pDate(l.held_on), gap) > d) d = addDays(pDate(l.held_on), gap);
+  while ((d.getDay() || 7) !== p.one_on_one_day) d = addDays(d, 1);
+  return d;
+}
+const agendaDate = p => { const a = openAgenda(p.person_id); return a ? pDate(a.meets_on) : nextOne(p); };
+const agendaWhen = d => { const n = daysTo(d); return `${d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}${n === 0 ? " (today)" : n === 1 ? " (tomorrow)" : n < 0 ? " (past)" : ""}`; };
+
+// Autosave. What's typed is held in agPend until the save comes back, so a reload of the data never wipes it.
+let agPend = {}, agTimer = null, agSaving = Promise.resolve();
+const agVal = (pid, k) => agPend[pid] && k in agPend[pid] ? agPend[pid][k] : (openAgenda(pid) || {})[k] ?? null;
+const agState = t => { const e = document.getElementById("ag-state"); if (e) e.textContent = t; };
+function agSet(k, v, now) { (agPend[personId] = agPend[personId] || {})[k] = typeof v === "string" && !v.trim() ? null : v; agState("Saving…"); clearTimeout(agTimer); if (now) return agFlush(); agTimer = setTimeout(agFlush, 900); }
+function agFlush() {
+  clearTimeout(agTimer);
+  return agSaving = agSaving.catch(() => {}).then(async () => {
+    for (const pid of Object.keys(agPend)) {
+      const v = { ...agPend[pid] }; if (!Object.keys(v).length) { delete agPend[pid]; continue; }
+      try {
+        const write = async a => a ? sb.from("pm_agendas").update(v).eq("agenda_id", a.agenda_id).select()
+          : sb.from("pm_agendas").insert({ person_id: pid, meets_on: iso(nextOne(D.people.find(p => p.person_id === pid)) || TODAY), ...v }).select();
+        let r = await write(openAgenda(pid));
+        if ((r.error && r.error.code === "23505") || (!r.error && !r.data.length)) { await loadOne("agendas"); r = await write(openAgenda(pid)); }   // the other person started or closed it meanwhile
+        if (r.error) throw r.error;
+        const row = r.data[0]; D.agendas = D.agendas.filter(x => x.agenda_id !== row.agenda_id).concat(row);
+        Object.keys(v).forEach(k => { if (agPend[pid] && agPend[pid][k] === v[k]) delete agPend[pid][k]; });
+        if (agPend[pid] && !Object.keys(agPend[pid]).length) delete agPend[pid];
+        agState(Object.keys(agPend).length ? "Saving…" : "Saved");
+      } catch (e) { agState("Not saved. Trying again…"); toast("Could not save: " + e.message, true); agTimer = setTimeout(agFlush, 5000); throw e; }
+    }
+  });
+}
+window.addEventListener("beforeunload", e => { if (Object.keys(agPend).length) { agFlush().catch(() => {}); e.preventDefault(); } });
+
+async function setAct(id, v) { const r = await ok(sb.from("pm_actions").update(v).eq("action_id", id).select()); D.actions = D.actions.map(a => a.action_id === id ? r.data[0] || a : a); if (!("note" in v)) render(); }
+function actDue(a) {
+  if (!a.due_on) return `<span class="hint">no date</span>`;
+  const d = daysTo(a.due_on), moved = a.first_due && a.first_due !== a.due_on ? `<div class="hint" style="margin:0">was ${fmtD(a.first_due)}</div>` : "";
+  return `<span class="badge ${a.status === "done" ? "ok" : d < 0 ? "bad" : d <= 7 ? "warn" : ""}">${fmtD(a.due_on)}${a.status !== "done" && d < 0 ? " · late" : ""}</span>${moved}`;
+}
+function actRow(a) {
+  const yours = isMentor ? a.owner === "michael" : a.owner === "them", paper = a.paper_id && D.papers.find(x => x.paper_id === a.paper_id);
+  const btn = (s, l) => `<button class="sm${a.status === s ? " on-" + s : ""}" aria-pressed="${a.status === s}" onclick="setAct('${a.action_id}',{status:'${a.status === s ? "open" : s}'})">${l}</button>`;
+  return `<div class="act"><div class="act-main"><div><b>${esc(a.title)}</b>${a.owner === "michael" ? ` <span class="badge">${isMentor ? "yours" : "Michael"}</span>` : ""}${paper ? ` <span class="badge blue">${AG_PSTAT[paper.status]}</span>` : ""}</div><div>${actDue(a)}</div></div>
+    <div class="act-tools no-print">${yours ? `<span class="seg">${btn("done", "Done")}${btn("moving", "On track")}${btn("stuck", "Stuck")}</span><input value="${esc(a.note || "")}" maxlength="2000" aria-label="Note on ${esc(a.title)}" placeholder="${a.status === "stuck" ? "What's in the way?" : "Short note (optional)"}" onchange="setAct('${a.action_id}',{note:this.value.trim()||null})">`
+      : `<span class="badge ${ACT[a.status][0]}">${ACT[a.status][1]}</span>${a.note ? `<span class="act-note">${esc(a.note)}</span>` : ""}`}${isMentor ? `<button class="sm" onclick="editAct('${a.action_id}')">Edit</button>` : ""}</div></div>`;
+}
+function editAct(id, preset) {
+  const a = id ? D.actions.find(x => x.action_id === id) : { kind: "product", owner: "them", ...preset };
+  const sel = (i, o, v) => `<select id="${i}">${o.map(([k, l]) => `<option value="${k}" ${v === k ? "selected" : ""}>${l}</option>`).join("")}</select>`;
+  modal(id ? "Edit item" : "Add an item", `<div class="grid"><div class="full"><label for="f-t">What</label><input id="f-t" maxlength="500" value="${esc(a.title || "")}" placeholder="First full draft of the paper"></div>
+    <div><label>Kind</label>${sel("f-k", [["product", "Product (something that comes out)"], ["action", "Action item"]], a.kind)}</div><div><label>Who</label>${sel("f-o", [["them", esc(P().name)], ["michael", "Michael"]], a.owner)}</div>
+    <div><label for="f-d">Due</label><input id="f-d" type="date" value="${a.due_on || ""}"></div>${id ? `<div><label>Status</label>${sel("f-s", Object.entries(ACT).map(([k, x]) => [k, cap(x[1])]), a.status)}</div>` : ""}</div>
+    <p class="hint">${esc(P().name)} sees this on every agenda until it's done or dropped. If you move the date, the original stays next to it.</p>`, async () => {
+    const v = { title: val("f-t"), kind: val("f-k"), owner: val("f-o"), due_on: val("f-d") }; if (!v.title) return mErr("Say what it is.");
+    if (id) await ok(sb.from("pm_actions").update({ ...v, status: val("f-s") }).eq("action_id", id)); else await ok(sb.from("pm_actions").insert({ ...v, person_id: personId, paper_id: a.paper_id || null }));
+    await loadOne("actions"); closeModal(); render(); toast("Saved");
+  });
+}
+// What the site already knows is coming up for this person.
+function agendaDates(p) {
+  const out = [];
+  if (!isDone(p)) steps(p).filter(s => !s.done && !s.skip && !s.optional && s.due && daysTo(s.due) <= 75).forEach(s => out.push({ d: s.due, t: s.title, k: "Milestone" }));
+  mine("reviews").filter(r => daysTo(r.held_on) >= 0 && daysTo(r.held_on) <= 75).forEach(r => out.push({ d: pDate(r.held_on), t: REVKIND[r.kind], k: "Meeting", n: r.notes }));
+  mine("items").filter(i => ["planned", "applied"].includes(i.status) && i.start_date && daysTo(i.start_date) >= 0 && daysTo(i.start_date) <= 75).forEach(i => out.push({ d: pDate(i.start_date), t: i.title, k: KINDS[i.kind] }));
+  mine("letters").filter(l => ["requested", "writing"].includes(l.status) && l.due_on).forEach(l => out.push({ d: pDate(l.due_on), t: `Letter from Michael: ${l.recipient}`, k: "Letter" }));
+  if (writesReports(p)) reportMonths(p).filter(m => daysTo(reportDue(m)) <= 14 && !(reportFor(p, m) || {}).submitted_at).forEach(m => out.push({ d: reportDue(m), t: `${monthName(m)} progress report`, k: "Report" }));
+  return out.sort((a, b) => a.d - b.d);
+}
+const agendaOpps = p => sortOpps(D.opps.filter(o => eligible(p, o) && o.due_on && daysTo(o.due_on) >= 0 && daysTo(o.due_on) <= 35 && !mine("items").some(i => i.opportunity_id === o.opp_id)));
+// Michael only: things worth raising, from what's on record.
+function worthRaising(p) {
+  const out = [], acts = openActs(p.person_id), fd = agVal(p.person_id, "mood");
+  if (fd === "struggling" || fd === "stretched") out.push(`They said they're ${fd === "struggling" ? "struggling" : "stretched thin"}. Start there.`);
+  acts.filter(a => a.owner === "them" && a.due_on && daysTo(a.due_on) < 0).forEach(a => out.push(`Past due: ${a.title} (${fmtD(a.due_on)})`));
+  acts.filter(a => a.first_due && a.due_on > a.first_due).forEach(a => out.push(`The date has moved: ${a.title}, first due ${fmtD(a.first_due)}`));
+  if (!isDone(p)) { const over = steps(p).filter(s => s.state === "overdue" && !s.optional); if (over.length) out.push(`Overdue milestone${over.length > 1 ? "s" : ""}: ${over.slice(0, 3).map(s => s.title).join("; ")}${over.length > 3 ? `; and ${over.length - 3} more` : ""}`); }
+  if ((isGrad(p) || p.position === "postdoc") && !papersMoving(p.person_id).length && !acts.some(a => a.kind === "product")) out.push("No papers in progress or products listed. What's the next thing coming out, and when?");
+  if (isGrad(p) && !pDate(p.expected_grad)) out.push("No expected graduation date on their profile.");
+  if (writesReports(p)) reportMonths(p).filter(m => reportPastDue(m) && !(reportFor(p, m) || {}).submitted_at).forEach(m => out.push(`No ${monthName(m)} report yet.`));
+  return out;
+}
+// Finished since the last meeting was logged (so it hasn't been talked about yet)
+const doneSince = pid => { const l = lastOne(pid); return D.actions.filter(a => a.person_id === pid && a.status === "done" && (!l || (a.done_on >= l.held_on && a.updated_at > l.created_at))); };
+function sinceLast(p) {
+  const l = lastOne(p.person_id); if (!l) return [];
+  const after = d => d && d > l.held_on, out = [];
+  doneSince(p.person_id).forEach(a => out.push(a.title));
+  mine("ms").filter(m => after(m.done_on)).forEach(m => { const s = steps(p).find(x => x.key === m.key); if (s) out.push(s.title); });
+  mine("papers").filter(x => after(x.submitted_on) || after(x.published_on)).forEach(x => out.push(`${cap(AG_PSTAT[x.status])}: ${x.title}`));
+  return out;
+}
+const lines = t => String(t || "").split("\n").map(x => x.replace(/^\s*(?:[-•*]|\d+[.)])\s*/, "").trim()).filter(Boolean);
+const rich = t => esc(t).replace(/https?:\/\/[^\s<]+/g, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+
+function renderAgenda(p) {
+  const pid = p.person_id, a = openAgenda(pid), d = agendaDate(p), acts = openActs(pid), first = p.name.split(" ")[0];
+  const doneNow = doneSince(pid);
+  const steps1 = acts.concat(doneNow).sort((x, y) => (x.due_on || "9999").localeCompare(y.due_on || "9999") || x.created_at.localeCompare(y.created_at) || x.action_id.localeCompare(y.action_id)),   // done items keep their place, so rows don't jump under your finger
+    todo = steps1.filter(x => x.kind === "action"), prods = steps1.filter(x => x.kind === "product");
+  const papers = papersMoving(pid).filter(x => !prods.some(y => y.paper_id === x.paper_id)), dates = agendaDates(p), opps = agendaOpps(p);
+  const ready = agVal(pid, "ready_at"), started = AG_FIELDS.some(f => agVal(pid, f.k)), topics = agVal(pid, "mentor_topics");
+  const prevRep = mine("reports").filter(r => r.plan && r.submitted_at).sort((x, y) => y.month.localeCompare(x.month))[0], fresh = sinceLast(p);
+  const mood = agVal(pid, "mood"), sec = (n, t, sub, body) => `<section class="ag-sec"><h4><span class="ag-n">${n}</span>${t}</h4>${sub ? `<p class="hint">${sub}</p>` : ""}${body}</section>`;
+  const badge = ready ? `<span class="badge ok">ready ${fmtD(new Date(ready))}</span>` : started ? `<span class="badge blue">started</span>` : `<span class="badge">not started</span>`;
+  const raise = isMentor ? worthRaising(p) : [];
+  const s1 = sec(1, "What you agreed last time", isMentor ? "" : "Tap where each one stands.", (todo.map(actRow).join("") || `<p class="hint ag-none">Nothing carried over. What you agree on at this meeting shows up here next time.</p>`));
+  const s2 = sec(2, "What's coming out", isMentor ? "" : "Papers, drafts, datasets and submissions, with the dates you've agreed on.", prods.map(actRow).join("") + papers.map(x => `<div class="act"><div class="act-main"><div><b>${esc(x.title)}</b> <span class="badge blue">${AG_PSTAT[x.status]}</span></div><div>${isMentor ? `<button class="sm" onclick="editAct(null,{title:decodeURIComponent('${encodeURIComponent(x.title).replace(/'/g, "%27")}'),paper_id:'${x.paper_id}'})">Set a date</button>` : `<span class="hint">no date yet</span>`}</div></div></div>`).join("") + (prods.length || papers.length ? "" : `<p class="hint ag-none">Nothing listed yet.${isMentor ? "" : ` Add papers you're working on in the Papers tab.`}</p>`) + (isMentor ? `<button class="sm no-print" style="margin-top:8px" onclick="editAct()">Add a product or action item</button>` : ""));
+  const s3 = sec(3, "Dates ahead", "", (dates.map(x => `<div class="ag-date"><span class="badge ${daysTo(x.d) < 0 ? "bad" : daysTo(x.d) <= 14 ? "warn" : ""}">${fmtD(x.d)}</span><span>${esc(x.t)}${x.n ? `<span class="hint"> · ${esc(x.n)}</span>` : ""}</span></div>`).join("") || `<p class="hint ag-none">Nothing in the next 75 days.</p>`) + (opps.length ? `<p class="hint" style="margin:8px 0 2px">Open to ${isMentor ? first : "you"}, due soon</p>${opps.map(o => `<div class="ag-date"><span class="badge ${daysTo(o.due_on) <= 14 ? "warn" : ""}">${fmtD(o.due_on)}</span><span>${esc(o.title)}${oppLink(o, "details")}</span></div>`).join("")}` : ""));
+  const q = f => isMentor ? `<div class="ag-q"><b>${f.l.replace(/\bI'm\b/, "they're").replace(/\bI'll\b/, "they'll").replace(/\bI\b/, "they")}</b><div class="ag-ans">${agVal(pid, f.k) ? rich(agVal(pid, f.k)) : `<span class="hint">Nothing yet.</span>`}</div></div>`
+    : `<div class="ag-q"><label for="ag-${f.k}">${f.l}${f.req ? "" : ` <span class="hint">(if anything)</span>`}</label><p class="hint">${f.h}</p>
+      ${f.k === "shows" && fresh.length ? `<div class="ag-known"><b>Already on record since last time:</b> ${fresh.map(esc).join("; ")}. No need to repeat these.</div>` : ""}${f.k === "plan" && prevRep ? `<details class="ag-known"><summary>Your plan from the ${monthName(prevRep.month)} report</summary><div style="white-space:pre-wrap">${esc(prevRep.plan)}</div></details>` : ""}
+      <textarea id="ag-${f.k}" maxlength="5000" placeholder="${esc(f.ph || "")}" oninput="agSet('${f.k}',this.value)" onblur="agFlush().catch(()=>{})">${esc(agVal(pid, f.k) || "")}</textarea></div>`;
+  const moodUI = isMentor ? (mood ? `<div class="ag-q"><b>How things are going</b><div class="ag-ans"><span class="badge ${MOOD[mood][0]}">${MOOD[mood][1]}</span> ${esc(agVal(pid, "mood_note") || "")}</div></div>` : "")
+    : `<div class="ag-q"><label>How are things going overall?</label><span class="seg">${Object.entries(MOOD).map(([k, [c, l]]) => `<button class="sm${mood === k ? " on-" + (c === "warn" ? "warn" : c === "bad" ? "stuck" : c === "ok" ? "done" : "moving") : ""}" aria-pressed="${mood === k}" onclick="agSet('mood','${k}',true).catch(()=>{});render()">${l}</button>`).join("")}</span>
+      <input id="ag-mood_note" style="margin-top:8px" maxlength="2000" aria-label="Anything outside research affecting your work" value="${esc(agVal(pid, "mood_note") || "")}" placeholder="Anything outside research affecting your work? (optional)" oninput="agSet('mood_note',this.value)"></div>`;
+  return `<div class="card ag"><div class="card-head"><div><h3>${d ? agendaWhen(d) : "Next meeting"} ${badge}</h3>${p.one_on_one_day ? `<span class="sub">${esc([p.one_on_one_time, p.one_on_one_where].filter(Boolean).join(" · "))}</span>` : ""}</div>
+      <span class="no-print" style="display:flex;gap:8px;align-items:center"><span class="sub" id="ag-state" role="status"></span><input type="date" aria-label="Meeting date" style="width:auto" value="${d ? iso(d) : ""}" onchange="if(this.value){agSet('meets_on',this.value,true).then(render).catch(()=>{})}"><button onclick="window.print()">Print</button></span></div>
+    <div class="card-body">
+      ${topics && !isMentor ? `<div class="callout info"><b>Michael wants to cover:</b><div style="white-space:pre-wrap">${rich(topics)}</div></div>` : ""}
+      ${isMentor ? `<div class="ag-q no-print" style="margin-top:0"><label for="ag-mentor_topics">What you want to cover (${esc(first)} sees this)</label><textarea id="ag-mentor_topics" maxlength="5000" style="min-height:54px" oninput="agSet('mentor_topics',this.value)" onblur="agFlush().catch(()=>{})">${esc(topics || "")}</textarea></div>
+        ${raise.length ? `<div class="private no-print" style="padding:9px 12px;border-radius:8px;margin-bottom:14px;font-size:13.5px"><b>Worth raising</b> <span class="hint">(only you see this)</span><ul style="margin:4px 0 0;padding-left:18px">${raise.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}` : ""}
+      <div class="ag-cols"><div>${s1}${s2}${s3}</div><div><section class="ag-sec"><h4><span class="ag-n">4</span>${isMentor ? `From ${esc(first)}` : "Your part"}</h4>${isMentor ? "" : `<p class="hint">A few lines each is plenty. It saves as you type, and Michael can see it.</p>`}${AG_FIELDS.map(q).join("")}${moodUI}</section></div></div>
+    </div>
+    <div class="ag-foot no-print">${isMentor ? `<button class="primary" onclick="logOne()">Log this meeting</button>` : ready ? `<span class="hint">Marked ready. You can still change it until you meet.</span><button onclick="agSet('ready_at',null,true).then(render).catch(()=>{})">Not ready after all</button>` : `<button class="primary" onclick="agReady()">Ready for Michael</button>`}</div></div>`;
+}
+async function agReady() {
+  const miss = AG_FIELDS.filter(f => f.req && !agVal(personId, f.k)), quiet = openActs(personId).filter(a => a.owner === "them" && a.status === "open").length;
+  if (miss.length) { document.getElementById("ag-" + miss[0].k).focus(); return toast(`Still needed: ${miss.map(f => f.l).join("; ")}`, true); }
+  if (quiet) return toast(`Tap where ${quiet === 1 ? "one item stands" : quiet + " items stand"} first`, true);
+  await agSet("ready_at", new Date().toISOString(), true); render(); toast("Michael can see it's ready");
+}
+// On the person's Overview and Michael's My list
+function agendaCallout(p) {
+  const d = agendaDate(p); if (isMentor || !d || daysTo(d) > 3 || daysTo(d) < 0 || agVal(p.person_id, "ready_at")) return "";
+  return `<div class="callout info no-print">Your one-on-one is ${agendaWhen(d)}. The agenda is mostly filled in for you. <button class="sm primary" onclick="setTab('ones')">Finish it</button></div>`;
+}
+function agendasCard() {
+  const l = D.people.filter(p => !isDone(p) && (p.one_on_one_day || openAgenda(p.person_id))).map(p => ({ p, d: agendaDate(p), a: openAgenda(p.person_id) })).filter(x => x.d && daysTo(x.d) <= 7).sort((a, b) => a.d - b.d);
+  if (!l.length) return "";
+  return `<div class="card"><div class="card-head"><h3>One-on-ones this week</h3></div><div class="table-wrap"><table><tbody>${l.map(({ p, d, a }) => { const need = a && lines(a.need), st = a && a.ready_at ? ["ok", "agenda ready"] : a && AG_FIELDS.some(f => a[f.k]) ? ["blue", "agenda started"] : ["", "no agenda yet"], stuck = openActs(p.person_id).filter(x => x.status === "stuck").length;
+    return `<tr class="click" onclick="openPerson('${p.person_id}');setTab('ones')"><td style="width:170px"><b>${daysTo(d) < 0 ? "Not logged: " : ""}${d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</b><div class="hint" style="margin:0">${esc(p.one_on_one_time || "")}</div></td><td><b>${esc(p.name)}</b>${need && need.length ? `<div class="hint" style="margin:0">Needs: ${esc(need[0])}${need.length > 1 ? ` (+${need.length - 1} more)` : ""}</div>` : ""}</td><td class="num">${a && a.mood && ["stretched", "struggling"].includes(a.mood) ? `<span class="badge ${MOOD[a.mood][0]}">${MOOD[a.mood][1]}</span> ` : ""}${stuck ? `<span class="badge bad">${stuck} stuck</span> ` : ""}<span class="badge ${st[0]}">${st[1]}</span></td></tr>`; }).join("")}</tbody></table></div></div>`;
+}
+
+// Log the meeting: the person's plan becomes the first draft of the next steps.
+async function logOne() {
+  await agFlush(); await Promise.all(["agendas", "actions"].map(loadOne));
+  const p = P(), pid = p.person_id, a = openAgenda(pid) || {}, d = agendaDate(p), held = d && d <= TODAY ? iso(d) : iso(TODAY);
+  const l = lastOne(pid), next = p.one_on_one_day ? iso(addDays(pDate(held), { weekly: 7, biweekly: 14, monthly: 28 }[p.one_on_one_every || "weekly"])) : "";
+  const row = (t = "", who = "them", due = next, kind = "action") => `<div class="log-row"><input class="lr-t" maxlength="500" aria-label="Next step" placeholder="Next step or product" value="${esc(t)}"><select class="lr-k" aria-label="Kind"><option value="action" ${kind === "action" ? "selected" : ""}>Action</option><option value="product">Product</option></select><select class="lr-o" aria-label="Who"><option value="them">${esc(p.name.split(" ")[0])}</option><option value="michael">Michael</option></select><input class="lr-d" type="date" aria-label="Due" value="${due}"><button class="sm" aria-label="Remove" onclick="this.parentNode.remove()">×</button></div>`;
+  const open = openActs(pid), brief = [["need", "They need"], ["stuck", "Stuck on"]].filter(([k]) => a[k]).map(([k, t]) => `<div style="margin-bottom:6px"><b>${t}:</b><div style="white-space:pre-wrap">${rich(a[k])}</div></div>`).join("");
+  modal(`Log your one-on-one with ${p.name}`, `${brief ? `<div class="callout info" style="margin-top:0">${brief}</div>` : ""}
+    <div class="grid"><div><label for="f-held">Date you met</label><input id="f-held" type="date" value="${held}"></div><div><label for="f-flag">How it's going (only you)</label><select id="f-flag">${Object.entries(FLAG).map(([k, [, t]]) => `<option value="${k}">${cap(t)}</option>`).join("")}</select></div></div>
+    <div class="field" style="margin-top:14px"><label>What you agreed on (${esc(p.name)} sees this)</label>${a.plan ? `<p class="hint" style="margin:0 0 6px">Started from their plan. Change, add or remove lines, and set the dates.</p>` : ""}<div id="log-rows">${lines(a.plan).map(t => row(t)).join("") || row()}</div><button class="sm" id="log-add">Add a line</button>${open.length ? `<p class="hint">${open.length} earlier item${open.length > 1 ? "s stay" : " stays"} on the next agenda. Use Edit on the agenda to change or drop one.</p>` : ""}</div>
+    <div class="field"><label for="f-sum">Decisions (${esc(p.name)} sees this)</label><textarea id="f-sum" maxlength="3000" style="min-height:60px" placeholder="What you decided, one per line"></textarea></div>
+    <div class="field private" style="padding:10px 12px;border-radius:8px"><label for="f-notes">Your notes (only you)</label><textarea id="f-notes" maxlength="10000" style="min-height:80px"></textarea></div>`, async () => {
+    const h = val("f-held"); if (!h) return mErr("Pick the date you met.");
+    if (h > iso(TODAY)) return mErr("That date hasn't happened yet.");
+    if (l && l.held_on === h && !confirm("You've already logged a one-on-one on that date. Log another?")) return;
+    const items = [...document.querySelectorAll(".log-row")].map(r => ({ title: r.querySelector(".lr-t").value.trim(), kind: r.querySelector(".lr-k").value, owner: r.querySelector(".lr-o").value, due_on: r.querySelector(".lr-d").value || null })).filter(x => x.title);
+    await ok(sb.rpc("pm_log_one_on_one", { p_person: pid, p_held: h, p_flag: val("f-flag"), p_notes: val("f-notes"), p_summary: val("f-sum"), p_items: items }));
+    delete agPend[pid]; await Promise.all(["ones", "onenotes", "agendas", "actions"].map(loadOne)); closeModal(); render(); toast("Logged. The next agenda is started.");
+  }, "Save", { wide: true });
+  document.getElementById("log-add").onclick = () => { document.getElementById("log-rows").insertAdjacentHTML("beforeend", row()); document.querySelector("#log-rows .log-row:last-child .lr-t").focus(); };
+  document.getElementById("m-bg").onclick = null;
+}
+function pastAgenda(o) {
+  const a = D.agendas.find(x => x.meeting_id === o.meeting_id); if (!a) return "";
+  const rev = (a.reviewed || []).map(r => `<div><span class="badge ${ACT[r.status][0]}">${ACT[r.status][1]}</span> ${esc(r.title)}${r.note ? ` <span class="hint">${esc(r.note)}</span>` : ""}</div>`).join("");
+  const body = (a.mentor_topics ? `<div class="sec"><b>Michael's topics</b>\n${rich(a.mentor_topics)}</div>` : "") + AG_FIELDS.filter(f => a[f.k]).map(f => `<div class="sec"><b>${f.l}</b>\n${rich(a[f.k])}</div>`).join("") + (a.mood ? `<div class="sec"><b>How things were going:</b> ${MOOD[a.mood][1]}${a.mood_note ? ". " + esc(a.mood_note) : ""}</div>` : "") + (rev ? `<div class="sec" style="white-space:normal"><b>Where things stood</b>${rev}</div>` : "");
+  return body ? `<details style="margin-top:6px" onclick="event.stopPropagation()"><summary style="cursor:pointer;font-size:13px;color:var(--teal)">Agenda</summary><div style="margin-top:8px">${body}</div></details>` : "";
+}
 function renderOnes(p) {
   const list = onesOf(p.person_id);
-  const tools = isMentor ? `<button onclick="editOneSched()">Set regular time</button><button class="primary" onclick="editOne()">Log a one-on-one</button>` : "";
-  const sub = isMentor ? `Your notes and the flag are only for you. ${esc(p.name)} sees the date and the next steps you agreed on.` : "Your regular one-on-one with Michael, and the next steps you agreed on at each one.";
+  const tools = isMentor ? `<button onclick="editOneSched()">Set regular time</button><button onclick="logOne()">Log a one-on-one</button>` : "";
+  const sub = (isMentor ? `Your notes and the flag are only for you. ${esc(p.name)} sees the agenda and what you agreed on.` : "Your next agenda and what you agreed on at each meeting.") + (p.one_on_one_day ? ` ${esc(oneSched(p))}.` : "");
   const entry = o => { const n = D.onenotes.find(x => x.meeting_id === o.meeting_id) || {};
     return `<div class="update${isMentor ? " click" : ""}"${isMentor ? ` style="cursor:pointer" onclick="editOne('${o.meeting_id}')"` : ""}><h4>${fmtD(o.held_on)}${isMentor && n.flag ? ` <span class="badge ${FLAG[n.flag][0]}">${FLAG[n.flag][1]}</span>` : ""}</h4>
       ${o.next_steps ? `<div class="sec"><b>Next steps:</b><div style="white-space:pre-wrap">${esc(o.next_steps)}</div></div>` : `<div class="hint" style="margin:0">No next steps written.</div>`}
-      ${isMentor && n.notes ? `<div class="sec private" style="margin-top:8px;padding:8px 10px;border-radius:7px"><b>Your notes</b> <span class="hint">(only you)</span><div style="white-space:pre-wrap">${esc(n.notes)}</div></div>` : ""}</div>`; };
+      ${isMentor && n.notes ? `<div class="sec private" style="margin-top:8px;padding:8px 10px;border-radius:7px"><b>Your notes</b> <span class="hint">(only you)</span><div style="white-space:pre-wrap">${esc(n.notes)}</div></div>` : ""}${pastAgenda(o)}</div>`; };
   return head(p, "One-on-ones", sub, tools) +
-    `<div class="card"><div class="card-head"><h3>Regular time</h3>${isMentor ? `<span class="sub">Change it each semester</span>` : ""}</div><div class="card-body">${p.one_on_one_day ? esc(oneSched(p)) : `<span class="hint">Not set yet.</span>`}</div></div>
-     <div class="card"><div class="card-head"><h3>Meetings</h3><span class="sub">${list.length} logged</span></div><div class="card-body">${list.map(entry).join("") || `<p class="hint" style="margin:0">${isMentor ? "Nothing logged yet. After each one-on-one, log the date, what you agreed on, and anything to keep an eye on." : "Nothing here yet."}</p>`}</div></div>`;
+    (isDone(p) ? "" : renderAgenda(p)) + `<div class="card"><div class="card-head"><h3>Past meetings</h3><span class="sub">${list.length} logged</span></div><div class="card-body">${list.map(entry).join("") || `<p class="hint" style="margin:0">${isMentor ? "Nothing logged yet." : "Nothing here yet."}</p>`}</div></div>`;
 }
 function editOneSched() {
   const p = P(); const sel = (idv, opts, v) => `<select id="${idv}">${opts.map(([k, l]) => `<option value="${k}" ${String(v ?? "") === String(k) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
