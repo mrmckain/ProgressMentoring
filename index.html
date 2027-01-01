@@ -1470,10 +1470,6 @@ const submitted = l => l.filter(i => FUNDING_KINDS.includes(i.kind) && ["applied
 const FOCUS = { research: "Their research", person: "Them as a person", both: "Research and person" };
 const FOCUS_HINT = { research: "Focus on the research: the question and why it matters, their role and independence, their skills and productivity, and their promise as a scientist.", person: "Focus on them as a person: character, leadership, service and broader impacts, resilience, and how they work with others.", both: "Cover both: the merit of the research and their role in it, and who they are: character, leadership, broader impacts." };
 const letterDue = o => o.letter_due_on || o.due_on;
-function letterLine(o) {
-  if (o.needs_letter !== true) return "";
-  return `<div class="sec" style="background:var(--amber-soft);border-radius:7px;padding:7px 10px"><b>Needs a letter from Michael</b>${letterDue(o) ? `, due ${fmtD(letterDue(o))}` : ""}${o.letters_total > 1 ? ` (${o.letters_total} letters in all)` : ""}.${o.letter_focus ? ` About: ${esc(FOCUS[o.letter_focus].toLowerCase())}.` : ""}${o.letter_how ? ` How it's sent: ${esc(o.letter_how)}` : ""}</div>`;
-}
 const oppLink = (o, label = "apply") => o.url ? ` <a href="${esc(o.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="font-weight:500;white-space:nowrap">${label} ↗</a>` : "";
 const OKIND = { conference: "Conference", grant: "Grant", fellowship: "Fellowship", travel: "Travel award", award: "Award", program: "Program", other: "Other", grad_school: "Graduate School" };
 const LKIND = { fellowship: "fellowship", grant: "grant", award: "award", travel: "award", program: "other", conference: "other", other: "other" };
@@ -1493,22 +1489,24 @@ function comingUpFor(p) {
   if (!l.length) return "";
   return `<div class="card"><div class="card-head"><h3>Coming up for you</h3><a onclick="setTab('opps')" class="sub">All opportunities →</a></div><div class="table-wrap"><table><tbody>${l.map(o => `<tr><td><b>${esc(o.title)}</b>${oppLink(o)}<div class="hint" style="margin:0">${esc([o.sponsor, o.amount].filter(Boolean).join(" · "))}</div></td><td class="num">${dueBadge(o)}</td></tr>`).join("")}</tbody></table></div></div>`;
 }
-function oppCard(o, p) {
-  const item = p && mine("items").find(i => i.opportunity_id === o.opp_id);
-  const btn = !p ? "" : item ? `<span class="badge ok">on your list: ${esc(item.status || "planned")}</span> <button class="sm" onclick="editRec('items','${item.item_id}')">Update</button>` : oppOpen(o) ? `<button class="sm primary" onclick="applyOpp('${o.opp_id}')">${o.kind === "conference" ? "I'm going" : "I'm applying"}</button>` : "";
-  return `<div class="update"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div>${o.url ? `<a href="${esc(o.url)}" target="_blank" rel="noopener" style="font-weight:700;color:var(--evergreen)">${esc(o.title)} ↗</a>` : `<b style="color:var(--evergreen)">${esc(o.title)}</b>`}<div class="hint" style="margin:0">${esc([OKIND[o.kind], o.sponsor, o.amount, REPEATS[o.repeats]].filter(Boolean).join(" · "))}</div></div><div>${dueBadge(o)}</div></div>
-    ${o.opens_on && daysTo(o.opens_on) > 0 ? `<div class="sec">Opens ${fmtD(o.opens_on)}.</div>` : ""}${o.event_on ? `<div class="sec">Event: ${fmtD(o.event_on)}.</div>` : ""}
-    ${o.eligibility ? `<div class="sec"><b>Who:</b> ${esc(o.eligibility)}</div>` : ""}${o.notes ? `<div class="sec">${esc(o.notes)}</div>` : ""}${letterLine(o)}
-    <div class="no-print" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${o.url ? `<a href="${esc(o.url)}" target="_blank" rel="noopener">Details and how to apply ↗</a>` : ""}${btn}</div></div>`;
+// The student's Opportunities tab: one line each, same layout as Michael's list. Click a line for details and "I'm applying".
+function myOppRow(o) {
+  const gs = o.kind === "grad_school", open = oppOpen(o), item = mine("items").find(i => i.opportunity_id === o.opp_id), rv = !gs && o.due_on ? reviewBy(o.due_on) : null;
+  const sub = [!gs && OKIND[o.kind], !gs && o.amount && o.amount.length <= 28 && o.amount, open && o.needs_letter && "needs a letter from Michael"].filter(Boolean).map(esc).join(" · ");
+  const body = oppFact("From", gs ? "" : esc(o.sponsor || "")) + oppFact("Amount", esc(o.amount || "")) + oppFact("Event", o.event_on ? fmtD(o.event_on) : "") + oppFact("Who can apply", esc(o.eligibility || "")) + oppFact("Details", esc(o.notes || ""))
+    + oppFact("Draft to Michael by", open && rv ? (pDate(rv) >= TODAY ? fmtD(rv) : "as soon as you can, since it's due in less than a week") : "") + oppFact("Letter from Michael", open && o.needs_letter ? [letterDue(o) && `due ${fmtD(letterDue(o))}`, o.letters_total > 1 && `${o.letters_total} letters in all`, o.letter_focus && `about ${esc(FOCUS[o.letter_focus].toLowerCase())}`, esc(o.letter_how || "")].filter(Boolean).join(" · ") || "needed" : "")
+    + `<div class="op-b">${gs ? "" : item ? `<button class="sm" onclick="editRec('items','${item.item_id}')">Update your entry</button>` : open ? `<button class="sm primary" onclick="applyOpp('${o.opp_id}')">${o.kind === "conference" ? "I'm going" : "I'm applying"}</button>` : ""}${oppLink(o, gs ? "Details" : "Details and how to apply")}</div>`;
+  return agLine("opp-" + o.opp_id, `${esc(o.title)}${sub ? `<small>${sub}</small>` : ""}`, [item ? `<span class="badge ok">${esc(item.status || "on your list")}</span>` : "", oppWhen(o)], body);
 }
 function renderOpps(p) {
-  const mineOpps = D.opps.filter(o => eligible(p, o));
-  const open = sortOpps(mineOpps.filter(oppOpen)), closed = sortOpps(mineOpps.filter(o => !oppOpen(o))).reverse().slice(0, 6);
+  const kind = oppKind === "grad_school" ? "all" : oppKind, l = sortOpps(D.opps.filter(o => o.kind !== "grad_school" && eligible(p, o) && (kind === "all" || (o.kind === "conference") === (kind === "conference"))));
+  const open = l.filter(oppOpen), dated = open.filter(o => o.due_on), soon = dated.filter(o => daysTo(o.due_on) <= OPP_SOON), later = dated.filter(o => daysTo(o.due_on) > OPP_SOON);
+  const none = open.filter(o => !o.due_on).sort((a, b) => a.title.localeCompare(b.title)), closed = l.filter(o => !oppOpen(o)).reverse().slice(0, 6);
   const gsl = isGrad(p) ? sortOpps(D.opps.filter(o => o.kind === "grad_school" && gsFits(p, o))) : [];
-  return head(p, "Opportunities", `Grants, fellowships, travel awards and conferences open to ${({ phd: "Ph.D. students", ms: "master's students", undergrad: "undergraduates", postdoc: "postdocs" })[audOf(p)] || "lab members"}. Michael keeps this list up to date. He needs your draft a week before the deadline. Click "I'm applying" to add one to your list; it also shows up on your CV once awarded.`, "") +
-    (open.map(o => oppCard(o, p)).join("") || `<div class="card"><div class="empty">Nothing open right now. Check back; Michael adds new ones as they come up.</div></div>`) +
-    (gsl.length ? `<div class="card"><div class="card-head"><h3>Graduate School dates for your graduation semester</h3></div><div class="table-wrap"><table><tbody>${gsl.map(o => `<tr><td>${esc(o.title)}${oppLink(o, "details")}${o.notes ? `<div class="hint" style="margin:0">${esc(o.notes)}</div>` : ""}</td><td class="num">${fmtD(o.due_on)}</td></tr>`).join("")}</tbody></table></div></div>` : "") +
-    (closed.length ? `<div class="card"><div class="card-head"><h3>Recently closed</h3><span class="sub">Most come around again next year</span></div><div class="table-wrap"><table><tbody>${closed.map(o => `<tr><td>${esc(o.title)}${oppLink(o, "details")}<div class="hint" style="margin:0">${esc(o.sponsor || "")}</div></td><td class="num">${fmtD(o.due_on)}</td></tr>`).join("")}</tbody></table></div></div>` : "");
+  return head(p, "Opportunities", "Click any line for details, or to say you're applying. Michael needs your draft a week before the deadline.", "") +
+    `<div class="op-bar no-print"><span class="seg">${OPP_TABS.slice(0, 3).map(([k, t]) => `<button class="sm${kind === k ? " on-done" : ""}" aria-pressed="${kind === k}" onclick="oppKind='${k}';render()">${t}</button>`).join("")}</span></div>
+    <div class="ag ag-wide"><section class="ag-sec"><div class="ag-h"><h4>Next ${OPP_SOON} days <span class="op-n">${soon.length}</span></h4></div><div class="ag-b">${soon.map(myOppRow).join("") || `<p class="hint">Nothing due in the next ${OPP_SOON} days.</p>`}</div></section>
+    ${oppFold("ops-later", "Later", later, "", myOppRow)}${oppFold("ops-none", "No deadline listed", none, "not posted yet, or open any time", myOppRow)}${oppFold("ops-gs", "Graduate School dates", gsl, "for your graduation semester", myOppRow)}${oppFold("ops-closed", "Recently closed", closed, "most come around again", myOppRow)}</div>`;
 }
 async function applyOpp(id) {
   const o = D.opps.find(x => x.opp_id === id); if (!o) return;
@@ -1581,28 +1579,28 @@ let oppKind = "all", oppAud = "";
 const OPP_SOON = 60;
 const OPP_TABS = [["all", "All"], ["conference", "Conferences"], ["funding", "Funding &amp; programs"], ["grad_school", "Graduate School"]];
 const oppInTab = (o, k) => k === "all" ? o.kind !== "grad_school" || whoFor(o).length > 0 : k === "funding" ? !["conference", "grad_school"].includes(o.kind) : o.kind === k;
+const oppWhen = o => o.due_on ? (oppOpen(o) ? whenDue(o.due_on) : `${fmtD(o.due_on)}<small>closed</small>`) : o.repeats === "rolling" ? "any time" : o.opens_on ? (daysTo(o.opens_on) > 0 ? `${fmtD(o.opens_on)}<small>opens</small>` : "open now") : "";
+const oppFact = (k, v) => v ? `<p class="op-f"><b>${k}</b> ${v}</p>` : "";
+const oppFold = (key, t, list, hint, row) => list.length ? `<details class="ag-sec" ${agOpen.has(key) ? "open" : ""} ontoggle="if(event.target===this)agOpen[this.open?'add':'delete']('${key}')"><summary class="ag-h"><h4>${t} <span class="op-n">${list.length}</span></h4><span class="op-h">${hint}</span></summary><div class="ag-b">${list.map(row).join("")}</div></details>` : "";
 function oppRow(o) {
   const gs = o.kind === "grad_school", who = whoFor(o), on = D.items.filter(i => i.opportunity_id === o.opp_id).map(i => nameOf(i.person_id)), word = o.kind === "conference" ? "going" : "applying", open = oppOpen(o);
   const sub = [gs ? `Graduate School, ${termName(o.term, o.year)}` : OKIND[o.kind], !gs && o.amount && o.amount.length <= 28 && o.amount, open && o.needs_letter && "needs your letter"].filter(Boolean).map(esc).join(" · ");
-  const right = o.due_on ? (open ? whenDue(o.due_on) : `${fmtD(o.due_on)}<small>closed</small>`) : o.repeats === "rolling" ? "any time" : o.opens_on ? (daysTo(o.opens_on) > 0 ? `${fmtD(o.opens_on)}<small>opens</small>` : "open now") : "";
-  const fact = (k, v) => v ? `<p class="op-f"><b>${k}</b> ${v}</p>` : "";
-  const body = fact("From", gs ? "" : esc(o.sponsor || "")) + fact("Amount", esc(o.amount || "")) + fact("Event", o.event_on ? fmtD(o.event_on) : "")
-    + fact(gs ? "Graduating then" : "Eligible now", who.length ? `${who.map(p => esc(p.name)).join(", ")}` : "nobody") + fact(word === "going" ? "Going" : "Applying", on.map(esc).join(", "))
-    + fact("Who can apply", esc(o.eligibility || "")) + fact("Details", esc(o.notes || ""))
-    + fact("Your letter", o.needs_letter ? [letterDue(o) && `due ${fmtD(letterDue(o))}`, o.letter_focus && `about ${esc(FOCUS[o.letter_focus].toLowerCase())}`, esc(o.letter_how || "")].filter(Boolean).join(" · ") || "needed" : "")
-    + fact("Reminders", remindedLine(o).replace(/^ · /, ""))
+  const body = oppFact("From", gs ? "" : esc(o.sponsor || "")) + oppFact("Amount", esc(o.amount || "")) + oppFact("Event", o.event_on ? fmtD(o.event_on) : "")
+    + oppFact(gs ? "Graduating then" : "Eligible now", who.length ? `${who.map(p => esc(p.name)).join(", ")}` : "nobody") + oppFact(word === "going" ? "Going" : "Applying", on.map(esc).join(", "))
+    + oppFact("Who can apply", esc(o.eligibility || "")) + oppFact("Details", esc(o.notes || ""))
+    + oppFact("Your letter", o.needs_letter ? [letterDue(o) && `due ${fmtD(letterDue(o))}`, o.letter_focus && `about ${esc(FOCUS[o.letter_focus].toLowerCase())}`, esc(o.letter_how || "")].filter(Boolean).join(" · ") || "needed" : "")
+    + oppFact("Reminders", remindedLine(o).replace(/^ · /, ""))
     + `<div class="op-b">${REMINDERS_ON && o.active && open ? `<button class="sm primary" onclick="remindOpp('${o.opp_id}')">Remind people</button>` : ""}<button class="sm" onclick="editOpp('${o.opp_id}')">${open ? "Edit" : "Update the date"}</button>${oppLink(o, "Website")}</div>`;
-  return agLine("opp-" + o.opp_id, `${esc(o.title)}<small>${sub}</small>`, [`${on.length ? `<span class="badge ok">${on.length} ${word}</span>` : ""}${o.active ? "" : '<span class="badge">hidden</span>'}`, right], body);
+  return agLine("opp-" + o.opp_id, `${esc(o.title)}<small>${sub}</small>`, [`${on.length ? `<span class="badge ok">${on.length} ${word}</span>` : ""}${o.active ? "" : '<span class="badge">hidden</span>'}`, oppWhen(o)], body);
 }
 function renderOppAdmin() {
   const forAud = o => !oppAud || o.kind === "grad_school" || (o.audience || []).includes(oppAud), l = sortOpps(D.opps.filter(o => forAud(o) && oppInTab(o, oppKind)));
   const open = l.filter(oppOpen), dated = open.filter(o => o.due_on), soon = dated.filter(o => daysTo(o.due_on) <= OPP_SOON), later = dated.filter(o => daysTo(o.due_on) > OPP_SOON);
   const none = open.filter(o => !o.due_on).sort((a, b) => a.title.localeCompare(b.title)), closed = l.filter(o => !oppOpen(o) && (oppKind === "grad_school" || o.kind !== "grad_school")).reverse();
-  const fold = (key, t, list, hint) => list.length ? `<details class="ag-sec" ${agOpen.has(key) ? "open" : ""} ontoggle="if(event.target===this)agOpen[this.open?'add':'delete']('${key}')"><summary class="ag-h"><h4>${t} <span class="op-n">${list.length}</span></h4><span class="op-h">${hint}</span></summary><div class="ag-b">${list.map(oppRow).join("")}</div></details>` : "";
   return `<div class="page-head"><div><h2>Opportunities &amp; dates</h2><p>Click any line for details, to remind people, or to edit it.</p></div><div class="tools"><button class="primary" onclick="editOpp(null,${oppKind === "grad_school"})">${oppKind === "grad_school" ? "Add a date" : "Add an opportunity"}</button></div></div>
     <div class="op-bar"><span class="seg">${OPP_TABS.map(([k, t]) => `<button class="sm${oppKind === k ? " on-done" : ""}" aria-pressed="${oppKind === k}" onclick="oppKind='${k}';render()">${t}</button>`).join("")}</span>${oppKind === "grad_school" ? `<a class="sub" href="https://graduate.ua.edu/students/graduate-school-deadlines/" target="_blank" rel="noopener">Graduate School page ↗</a>` : `<select aria-label="Who it's for" onchange="oppAud=this.value;render()"><option value="">For anyone</option>${Object.entries(AUD).map(([k, t]) => `<option value="${k}" ${oppAud === k ? "selected" : ""}>For ${t}</option>`).join("")}</select>`}</div>
     <div class="ag ag-wide"><section class="ag-sec"><div class="ag-h"><h4>Next ${OPP_SOON} days <span class="op-n">${soon.length}</span></h4></div><div class="ag-b">${soon.map(oppRow).join("") || `<p class="hint">Nothing due in the next ${OPP_SOON} days.</p>`}</div></section>
-    ${fold("ops-later", "Later", later, "")}${fold("ops-none", "No deadline listed", none, "not posted yet, or open any time")}${fold("ops-closed", "Closed", closed, closed.some(o => ["annual", "each_semester"].includes(o.repeats)) ? "update the date for the next round" : "")}</div>`;
+    ${oppFold("ops-later", "Later", later, "", oppRow)}${oppFold("ops-none", "No deadline listed", none, "not posted yet, or open any time", oppRow)}${oppFold("ops-closed", "Closed", closed, closed.some(o => ["annual", "each_semester"].includes(o.repeats)) ? "update the date for the next round" : "", oppRow)}</div>`;
 }
 function editOpp(id, gsNew) {
   const o = id ? D.opps.find(x => x.opp_id === id) : gsNew ? { kind: "grad_school", audience: ["phd", "ms"], gs_track: "all", repeats: "once", sponsor: "UA Graduate School", url: "https://graduate.ua.edu/students/graduate-school-deadlines/", active: true } : { kind: "grant", audience: ["phd", "ms"], repeats: "annual", active: true };
