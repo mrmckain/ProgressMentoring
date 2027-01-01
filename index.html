@@ -1491,7 +1491,7 @@ function comingUpFor(p) {
 }
 // The student's Opportunities tab: one line each, same layout as Michael's list. Click a line for details and "I'm applying".
 // A draft date Michael set for this person on their agenda (same deadline, same name) wins over the usual week ahead.
-const agreedFor = o => { const n = o.title.split(/\s*[(:]/)[0].toLowerCase(); return o.due_on && mine("actions").find(a => a.owner === "them" && a.review_on && a.due_on === o.due_on && a.status !== "dropped" && a.title.toLowerCase().includes(n)); };
+const agreedFor = (o, pid = personId) => { const n = o.title.split(/\s*[(:]/)[0].toLowerCase(); return o.due_on && D.actions.find(a => a.person_id === pid && a.owner === "them" && a.review_on && a.due_on === o.due_on && a.status !== "dropped" && a.title.toLowerCase().includes(n)); };
 function myOppRow(o) {
   const gs = o.kind === "grad_school", open = oppOpen(o), item = mine("items").find(i => i.opportunity_id === o.opp_id), ag = gs ? null : agreedFor(o), rv = gs || !o.due_on ? null : ag ? ag.review_on : reviewBy(o.due_on);
   const sub = [!gs && OKIND[o.kind], !gs && o.amount && o.amount.length <= 28 && o.amount, open && o.needs_letter && "needs a letter from Michael"].filter(Boolean).map(esc).join(" · ");
@@ -1539,8 +1539,7 @@ function remindedLine(o, block) {
 }
 function remindText(o) {
   const n = o.due_on ? daysTo(o.due_on) : null, when = n == null ? "" : ` on ${pDate(o.due_on).toLocaleDateString("en-US", { month: "long", day: "numeric" })}`;
-  const rv = n == null ? null : pDate(reviewBy(o.due_on)), md = d => d.toLocaleDateString("en-US", { month: "long", day: "numeric" });
-  const draft = !rv ? "send me a draft with time for me to read it" : rv >= TODAY ? `get your draft to me by ${md(rv)}, a week before it's due` : "get your draft to me as soon as you can, since it's less than a week away";
+  const draft = n == null ? "send me a draft with time for me to read it" : "get your draft to me by the date below";
   return o.kind === "grad_school" ? `This is a reminder that this Graduate School date is coming up${when}. Please make sure it's taken care of in time.`
     : o.kind === "conference" ? `This is coming up${n == null ? "" : ", and the deadline is" + when}. If you'd like to go, start on your abstract now and ${draft}.`
     : `This is coming up${n == null ? "" : " and is due" + when}. I think you should look at it. If you plan to apply, start working on it now and ${draft}.`;
@@ -1549,15 +1548,16 @@ function remindOpp(id) {
   const o = D.opps.find(x => x.opp_id === id); if (!o) return;
   const fits = new Set(whoFor(o).map(p => p.person_id)), sentBy = { batch: crypto.randomUUID() };
   const ppl = D.people.filter(p => p.status === "active").sort((a, b) => fits.has(b.person_id) - fits.has(a.person_id) || a.name.localeCompare(b.name));
+  const rv = o.kind !== "grad_school" && o.due_on ? reviewBy(o.due_on) : null;
   const onList = p => D.items.find(i => i.opportunity_id === o.opp_id && i.person_id === p.person_id);
-  const row = p => { const it = onList(p), last = remindersFor(o, p.person_id)[0], em = emailOf(p);
-    return `<label class="rm-row"><input type="checkbox" class="rm-p" value="${p.person_id}" data-fits="${fits.has(p.person_id) ? 1 : ""}" ${em ? "" : "disabled"} ${em && fits.has(p.person_id) && !it ? "checked" : ""}><span><b>${esc(p.name)}</b> <span class="hint">${esc(POS_SHORT[p.position])}</span>${it ? ` <span class="badge ok">${o.kind === "conference" ? "going" : esc(it.status || "applying")}</span>` : ""}${fits.has(p.person_id) ? "" : ` <span class="badge">${o.kind === "grad_school" ? "not graduating then" : "not eligible"}</span>`}${last ? ` <span class="badge blue">reminded ${fmtD(new Date(last.created_at))}</span>` : ""}${em ? "" : ` <span class="badge warn">no email on file</span>`}</span></label>`; };
+  const row = p => { const it = onList(p), last = remindersFor(o, p.person_id)[0], em = emailOf(p), ag = rv && agreedFor(o, p.person_id);
+    return `<label class="rm-row"><input type="checkbox" class="rm-p" value="${p.person_id}" data-fits="${fits.has(p.person_id) ? 1 : ""}" ${em ? "" : "disabled"} ${em && fits.has(p.person_id) && !it ? "checked" : ""}><span><b>${esc(p.name)}</b> <span class="hint">${esc(POS_SHORT[p.position])}</span>${it ? ` <span class="badge ok">${o.kind === "conference" ? "going" : esc(it.status || "applying")}</span>` : ""}${fits.has(p.person_id) ? "" : ` <span class="badge">${o.kind === "grad_school" ? "not graduating then" : "not eligible"}</span>`}${ag ? ` <span class="badge blue">${ag.sent_on ? "draft sent" : `draft by ${fmtD(ag.review_on).replace(/, \d{4}$/, "")}`}</span>` : ""}${last ? ` <span class="badge blue">reminded ${fmtD(new Date(last.created_at))}</span>` : ""}${em ? "" : ` <span class="badge warn">no email on file</span>`}</span></label>`; };
   const body = `<div class="callout info" style="margin-top:0"><b>${esc(o.title)}</b> ${dueBadge(o)}<div class="hint" style="margin:2px 0 0">Its dates, details and link are added to the email for you.</div></div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px"><label style="margin:0">Who gets it</label><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="sm" onclick="rmPick('fits')">Everyone eligible</button><button class="sm" onclick="rmPick('all')">Select all</button><button class="sm" onclick="rmPick('none')">Clear</button></span></div>
     <div class="rm-list" id="rm-list">${ppl.map(row).join("")}</div>
     <div class="field" style="margin-top:14px"><label for="f-subj">Subject</label><input id="f-subj" maxlength="200" value="${esc(`Reminder: ${o.title}${o.due_on ? ` (${pDate(o.due_on).toLocaleDateString("en-US", { month: "short", day: "numeric" })})` : ""}`)}"></div>
     <div class="field"><label for="f-msg">Your message (each email starts with "Hi" and their first name)</label><textarea id="f-msg" maxlength="5000" style="min-height:120px">${esc(remindText(o))}</textarea></div>
-    <p class="hint">Everyone gets their own email, so nobody sees who else was reminded. Replies come to you.</p>`;
+    <p class="hint">Everyone gets their own email, so nobody sees who else was reminded. Replies come to you.${rv ? ` Each email shows when you need their draft: ${pDate(rv) >= TODAY ? fmtD(rv) : "as soon as they can"}, or the date you set on their agenda.` : ""}</p>`;
   const call = async test => {
     const ids = [...document.querySelectorAll(".rm-p:checked")].map(e => e.value), subject = val("f-subj"), message = val("f-msg");
     if (!test && !ids.length) return mErr("Pick at least one person.");
